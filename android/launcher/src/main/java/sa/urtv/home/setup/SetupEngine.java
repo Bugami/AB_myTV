@@ -117,6 +117,17 @@ final class SetupEngine {
         return out;
     }
 
+    /**
+     * 4.3.5: the setup report's «WebView:» line: the package and its version as `dumpsys webviewupdate` names them («com.android.webview 66.0.3359.158»),
+     * or «none» when the TV says it has none, «?» when it does not say. Only package-name and version characters are kept.
+     */
+    static String webviewLine(String dump) {
+        if (dump == null || dump.trim().isEmpty()) return "?";
+        Matcher m = Pattern.compile("Current WebView package \\(name, version\\): \\(([\\w.]+), ([\\w.\\-]+)\\)").matcher(dump);
+        if (m.find()) return m.group(1) + " " + m.group(2);
+        return dump.contains("Current WebView package: null") || dump.toLowerCase(java.util.Locale.ROOT).contains("no webview") ? "none" : "?";
+    }
+
     /** The WebView major version from `dumpsys webviewupdate`, or -1 when the TV does not say. */
     static int webviewMajor(String dump) {
         if (dump == null) return -1;
@@ -217,8 +228,20 @@ final class SetupEngine {
         if (installed == null || wasOff == null) {
             return failed("لم يقل التلفزيون أي التطبيقات عنده وأيها موقوف أصلاً، فما أوقفنا شيئاً (ما نقدر نرجعها بدقة). جرّب مرة ثانية.");
         }
+        healKept(wasOff);
         List<String> intended = new ArrayList<>();
         for (String p : pkgs) if (installed.contains(p) && !wasOff.contains(p)) intended.add(p);
+        if (!intended.isEmpty()) {   // disable.sh's handler guard (4.4): what opens the TV's Settings, channels or inputs stays on
+            Set<String> h = InputGuard.handlers(text(InputGuard.HANDLERS));
+            if (h == null) return failed(InputGuard.HANDLERS_SAID);
+            List<String> held = new ArrayList<>();
+            for (String p : intended) if (h.contains(p)) held.add(p);
+            if (!held.isEmpty()) {
+                out.line(InputGuard.HANDLERS_LEFT + String.join(" ", held));
+                pkgs = InputGuard.without(pkgs, new LinkedHashSet<>(held));
+                intended = InputGuard.without(intended, new LinkedHashSet<>(held));
+            }
+        }
         if (!intended.isEmpty()) {   // disable.sh's input guard: what the TV says drives an HDMI input or is a keyboard stays on
             InputGuard.Answer a = InputGuard.parse(text(InputGuard.command(intended)));
             if (a == null) return failed("لم يقل التلفزيون أي التطبيقات تشغّل مداخل HDMI أو لوحة المفاتيح، فما أوقفنا شيئاً. جرّب مرة ثانية.");
@@ -238,6 +261,37 @@ final class SetupEngine {
         for (String p : intended) if (nowOff.contains(p)) confirmed.add(p);
         remember(prev, confirmed);   // the ledger holds what the TV says is off now
         return done("أوقفنا " + confirmed.size() + " تطبيقاً من القائمة الآمنة" + (intended.size() > confirmed.size() ? " (" + (intended.size() - confirmed.size()) + " رفض التلفزيون إيقافها)." : "."));
+    }
+
+    /**
+     * 4.4 (report row 765, R-362): a package an earlier setup turned off (it is in the ledger) and that the protected list now names (com.tcl.partnercustomizer: a TCL
+     * OTT box on Android 8 lost its remote after the setup) is turned back on and leaves the ledger. Only what the ledger holds, and only what is off now: nothing the
+     * maker or the person had off is touched. The step does nothing when the ledger is empty or the TV said nothing.
+     */
+    private void healKept(Set<String> wasOff) throws IOException {
+        List<String> prev = ledgerNames(store.get("disabled-by-us.txt"));
+        List<String> back = healed(prev, wasOff);
+        if (back.isEmpty()) return;
+        for (String p : back) sh.run("pm enable --user 0 " + p);
+        List<String> rest = new ArrayList<>(prev);
+        rest.removeAll(back);
+        remember(rest, new ArrayList<String>());
+        out.line("رجّعنا شغّالاً ما كنا أوقفناه قبل من تطبيقات الريموت أو الحسابات: " + String.join(" ", back));
+    }
+
+    /** Named, not «everything protected»: the factory step turns the stock home off on purpose and writes it in the ledger (it is protected too). */
+    static final String[] HEAL = {"com.tcl.partnercustomizer",
+        // 4.4 (a TCL on Android 12: the Assistant and the accounts page showed errors after the setup): accounts, sign-in, sync and the Assistant
+        "com.google.android.partnersetup", "com.google.android.syncadapters.calendar", "com.google.android.syncadapters.contacts",
+        "com.google.android.sss.authbridge", "com.google.android.backuptransport", "com.tcl.usercenter", "com.tcl.assistant"};
+
+    /** The ledger's names that were turned off by mistake (HEAL) and are off now. */
+    static List<String> healed(List<String> ledger, Set<String> off) {
+        List<String> back = new ArrayList<>();
+        for (String p : ledger) if (contains(HEAL, p) && contains(SetupLists.KEEP, p) && off.contains(p) && !back.contains(p)) back.add(p);
+        // 4.3.8 (reports 858, 859): the connectivity path (core.txt's pattern) that a setup before 4.3.7 turned off
+        for (String p : ledger) if (p.matches("(.*(wifi|connectivity|captiveportal|networkrecommendation|networkscor|carrierconfig).*|com\\.mediatek\\.network)") && off.contains(p) && !back.contains(p)) back.add(p);
+        return back;
     }
 
     /** What debloat would turn off on this TV now (installed, not off already): the start screen's count. Null when the TV did not say. */
@@ -428,9 +482,20 @@ final class SetupEngine {
      * person is asked ONCE to forget the network and join it again in the TV's Settings (wifi-ask.txt says it was asked; never twice). True: ask now
      * (the run pauses; nothing was changed). We never forget, delete or change a network ourselves.
      */
+    /** 4.3.8: how many times the person was asked (the lines «asked …» of wifi-ask.txt); asking ends at 3, or at «wifi-changed». */
+    static int asks(String asked) {
+        if (asked == null) return 0;
+        int n = 0;
+        for (String l : asked.split("\n")) if (l.startsWith("asked")) n++;
+        return n;
+    }
+
+    /** 4.3.8 (reports 856, 869, 873): a person who forgot only the network in use left the wizard its network and the first ask was the only one: ask again, up to 3 asks. */
+    static boolean askOpen(String asked) { return asks(asked) < 3 && (asked == null || !asked.contains("wifi-changed")); }
+
     boolean askWifi() throws IOException {
         String asked = store.get(WIFI_ASK);
-        if (asked != null && !asked.trim().isEmpty()) return false;
+        if (!askOpen(asked)) return false;
         Set<String> pk = packages("pm list packages");
         if (pk == null || !(pk.contains(LAUNCHERX) || pk.contains(TVLAUNCHER))) return false;
         String res = resolveHome();
@@ -438,15 +503,15 @@ final class SetupEngine {
         if (!wraithAnswersHome() || castKeepsWizard()) return false;   // a Chromecast keeps its wizard anyway
         int[] own = wifiOwners();
         if (own[0] == 0) return false;
-        store.put(WIFI_ASK, "asked " + stamp + " owned=" + own[0] + "/" + own[1] + "\n");
+        store.put(WIFI_ASK, (asked == null ? "" : asked) + "asked " + stamp + " owned=" + own[0] + "/" + own[1] + "\n");
+        if (asks(asked) > 0) out.line("المرة " + (asks(asked) + 1) + " من 3: الشبكة ما زالت باسم «وسيط الإعداد». غالباً بقيت شبكة محفوظة ما انسيتها: انسَ كل واحدة في القائمة، لا المتصل فيها بس.");
         out.line(ownersLine(own[0], own[1]));
         return true;
     }
 
     /** For the start screen: will the home switch ask the person about the Wi-Fi first? (the same reads as askWifi, nothing written) */
     boolean wizardOwnsWifi() throws IOException {
-        String asked = store.get(WIFI_ASK);
-        if (asked != null && !asked.trim().isEmpty()) return false;
+        if (!askOpen(store.get(WIFI_ASK))) return false;
         String res = resolveHome();
         return !res.isEmpty() && !res.startsWith(SELF + "/") && wraithAnswersHome() && wifiOwner().equals("owned") && !castKeepsWizard();
     }
@@ -829,6 +894,10 @@ final class SetupEngine {
         FactoryOffer o = factoryOffer();
         if (o.refusal != null) return failed(o.refusal);
         String stockPkg = o.stock.substring(0, o.stock.indexOf('/'));
+        // 4.3.6 (review F2): the TV is asked before anything changes; a stock home that opens the TV's Settings or channels is never turned off
+        Set<String> handlers = InputGuard.handlers(text(InputGuard.HANDLERS));
+        if (handlers == null) return failed(InputGuard.HANDLERS_SAID);
+        if (handlers.contains(stockPkg)) return failed("واجهة المصنع في هذا التلفزيون هي اللي تفتح إعداداته أو قنواته، فما عطّلناها. ما تغيّر شيء.");
         boolean stockWasOn = o.packages.contains(stockPkg);   // the offer lists it only when it was on: what this step turns off is in the ledger, whoever runs the command
         if (stockWasOn) remember(ledgerNames(store.get("disabled-by-us.txt")), java.util.Collections.singletonList(stockPkg));   // written BEFORE any command
         Result h = home();
@@ -840,8 +909,8 @@ final class SetupEngine {
             if (off == null || !off.contains(stockPkg)) return failed("ما قبل التلفزيون إيقاف الشاشة الأصلية. ما تغيّر شيء مهم؛ «رجّع واجهة المصنع» يرجّع كل ما أوقفناه.");
         }
         Result d = debloat();
+        store.put(FACTORY, "on " + stamp + "\n");   // the stock home is off now: «رجّع واجهة المصنع» is offered even when the list step failed (review F2)
         if (d.status == Status.FAILED) return d;
-        store.put(FACTORY, "on " + stamp + "\n");
         return done("عطّلنا واجهة المصنع (تعطيل لا حذف). «رجّع واجهة المصنع» يرجّعها بضغطة وحدة.");
     }
 

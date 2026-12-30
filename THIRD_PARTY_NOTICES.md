@@ -109,7 +109,7 @@ The home screen's setup («إعداد تلفزيوني», `android/launcher/src/
 Android 8 to 10 handling of the answer). Both files keep their credit header. The idea of running the setup from the TV itself follows Free My TV's
 `HomeMode.java`; the commands and lists are UrTV's own (the ones `optimize/` runs from a computer).
 
-The LG webOS and Samsung Tizen packaging in `webos/` and `tizen/` (`build.py`, `install.py`, `appinfo.json` and `config.xml` as a
+The LG webOS and Samsung Tizen packaging in `ports/webos/` and `ports/tizen/` (`build.py`, `install.py`, `appinfo.json` and `config.xml` as a
 starting point) is also adapted from Free My TV: how to pack an `.ipk` and a `.wgt` with Python only, how to install over Developer
 Mode (LG's Key Server and SSH, Samsung's SDB), and which key codes and manifest entries a TV app needs. Each adapted file says so in
 its header.
@@ -151,3 +151,9 @@ after its commits bf505124 and f5c37c36. The TCL Guard key (4140), `com.tcl.xian
 follows its `tools/disable.sh` (commits b8fcbabe and 66e83196, issue #321); the code is ours. The lists in `optimize/lists/community/` are its
 per-model lists, packages only, re-taken at commit 3cd274f8 (2 Nov 2026). Clean Your TV (https://github.com/Gathin23/cleanyourtv) is MIT licensed; its license text is in
 `optimize/lists/community/LICENSE-CleanYourTV.txt`.
+
+## Open Shelf (suggested app, 4.3.1)
+
+«تطبيقات مقترحة» offers Open Shelf (https://github.com/wingedpanther/openshelf, GPL-3.0; its font under the SIL Open Font License 1.1) as one entry. We only link to it: the settings download its own release file
+(`OpenShelf-<version>.apk` from that repository's releases), check that it is that package, and hand it to Android's installer, which asks the person first. Nothing of Open Shelf is bundled in our apps, and we
+have not vetted the apps it installs (the line on its tile says so).

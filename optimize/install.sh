@@ -81,6 +81,14 @@ pm_install() {   # $1 file name in /data/local/tmp, $2 package: pm's answer. A b
   printf '%s\n' "$out"
 }
 
+pushed_whole() {   # $1 file name: is the file on the TV (in /data/local/tmp) as big as ours? A TV that does not answer the size counts as «yes»: the install says if it is not
+  local want got
+  want=$(wc -c < "optimize/$1" | tr -d ' ')
+  got=$("$PY" -I optimize/tv.py "wc -c < /data/local/tmp/$1" 2> /dev/null | tr -d '\r\n ' || true)
+  [[ "$got" =~ ^[0-9]+$ ]] || return 0
+  [ "$got" = "$want" ]
+}
+
 push_install() {   # $1 apk name, $2 package
   if [ "$2" = sa.urtv.home ]; then   # the home app targets an older SDK than Play Protect likes (seen on Android 12-14)
     echo "للشخص: بعد لحظات ممكن تطلع على التلفزيون رسالة من Play Protect؛ إذا طلعت اضغط «تثبيت على أي حال» (Install anyway)."
@@ -93,8 +101,19 @@ push_install() {   # $1 apk name, $2 package
     echo "!! Could not download $REL/$1 (tag ${APK_TAG:-apk-latest}): no such build, or no internet"; exit 1
   fi
   "$PY" -I optimize/tv.py --push-b64 "optimize/$1" "/data/local/tmp/$1"
+  if ! pushed_whole "$1"; then   # 4.3.2: a file that arrived short (a dropped upload) is sent again before pm is asked to read it
+    echo "$1 reached the TV with another size than ours: sending it again."
+    "$PY" -I optimize/tv.py "rm -f /data/local/tmp/$1" > /dev/null 2>&1 || true
+    "$PY" -I optimize/tv.py --push-b64 "optimize/$1" "/data/local/tmp/$1"
+  fi
   local out
   out=$(pm_install "$1" "$2")
+  if grep -q "Unable to open file" <<< "$out"; then   # 4.3.2 (Nokia Streaming Box 8000, TCL BeyondTV4): the file did not reach /data/local/tmp whole, or the TV could not read it: sent again, installed once more
+    echo "$1 did not reach the TV whole (pm said: Unable to open file): sending it again and installing once more."
+    "$PY" -I optimize/tv.py "rm -f /data/local/tmp/$1" > /dev/null 2>&1 || true
+    "$PY" -I optimize/tv.py --push-b64 "optimize/$1" "/data/local/tmp/$1"
+    out=$(pm_install "$1" "$2")
+  fi
   if grep -q INSTALL_FAILED_VERIFICATION_FAILURE <<< "$out"; then
     verifier_old=$("$PY" -I optimize/tv.py "settings get global $VERIFIER" | tr -d '\r\n' || true)
     if [ -z "$verifier_old" ]; then   # only the word «null» means «not set»; an empty answer is «the TV did not say»
@@ -127,6 +146,9 @@ push_install() {   # $1 apk name, $2 package
       exit 1
     else
       echo "!! Install of $1 failed: $out"
+      if grep -q "Unable to open file" <<< "$out"; then
+        echo "   The TV could not read the file even after it was sent again: its storage may be full or this TV may block /data/local/tmp. Free some space on the TV (Settings, Storage), then run the same command again."
+      fi
       if grep -q INSTALL_FAILED_VERIFICATION_FAILURE <<< "$out"; then
         echo "   Play Protect still refuses it. Tell the person, in Arabic: «اضغط على التلفزيون «تثبيت على أي حال» لما تطلع رسالة Play Protect، وإذا ما طلعت: الإعدادات ← متجر Play ← Play Protect ← «فحص التطبيقات» وقف مؤقتاً، وبعدها نعيد المحاولة». Do not turn the verifier off yourself (settings put global package_verifier_enable 0): only this script changes verifier_verify_adb_installs, for the install, and puts it back."
       fi
@@ -146,6 +168,21 @@ for abi in [a for a in sys.argv[2].split(",") if a] + ["universal", ""]:
     hit = sorted(n for n in assets if pat.search(n))
     if hit:
         print(assets[hit[0]][0], assets[hit[0]][1]); break
+' "$1" "$2" <<< "$3"
+}
+
+pick_asset_older() {   # $1 asset pattern, $2 the TV's processor types, $3 the releases list JSON (newest first): "url size" of the best build in the newest full release that has one
+  "$PY" -I -c '
+import json, re, sys
+for rel in json.load(sys.stdin):
+    if rel.get("draft") or rel.get("prerelease"):
+        continue
+    assets = {a["name"]: (a["browser_download_url"], a.get("size", 0)) for a in rel.get("assets", [])}
+    for abi in [a for a in sys.argv[2].split(",") if a] + ["universal", ""]:
+        pat = re.compile(sys.argv[1].replace("{abi}", re.escape(abi)) + "$")
+        hit = sorted(n for n in assets if pat.search(n))
+        if hit:
+            print(assets[hit[0]][0], assets[hit[0]][1]); sys.exit(0)
 ' "$1" "$2" <<< "$3"
 }
 
@@ -175,6 +212,12 @@ from_github() {   # $1 owner/repo, $2 package, $3 asset pattern ({abi} = the TV'
     [ -z "$url" ] || break
     [ "$attempt" = 3 ] || sleep 3
   done
+  if [ -z "$url" ] && [ -n "$abis" ]; then   # 4.3.2: the newest release may not carry this processor's file (yet): the newest full release that does
+    local older
+    older=$(curl_get -sSL "https://api.github.com/repos/$1/releases?per_page=10") || older=""
+    [ -z "$older" ] || url=$(pick_asset_older "$3" "$abis" "$older") || url=""
+    [ -z "$url" ] || echo "The newest release of $1 has no build for this TV ($abis): using the newest one that has."
+  fi
   if [ -z "$url" ]; then echo "!! No build of $1 for this TV (${abis:-no answer about its processor}): skipped"; return 0; fi
   size=${url##* }; url=${url% *}
   name=$(basename "$url")
@@ -332,16 +375,33 @@ if [ "$what" = launcher ] || [ "$what" = all ]; then
   #    the TV's Settings moves it to the Settings app (cname com.android.tv.settings, android.uid.system after a restart; seen on a
   #    TCL G08, Android 14, AU02, which stayed on Wi-Fi and kept Home through three restarts). So the switch stops ONCE, before
   #    anything is changed (nothing installed either), and the person is asked to do that; the next run reads the owner again
-  #    («wifi-ask.txt» says it was asked: never twice) and goes on: in the safe order if the network moved, as before if it did not.
+  #    («wifi-ask.txt» says it was asked; 4.3.8: up to 3 asks while the network is still the wizard's) and goes on: in the safe order if the network moved, as before if it did not.
   #    Only the person touches the Wi-Fi, in the TV's own Settings: this script never forgets, deletes or changes a network.
   ASKF="${URTV_RUN_DIR:-optimize/run}/wifi-ask.txt"
-  if [ -n "$STOCK" ] && [ ! -s "$ASKF" ] && [ "$CAST_KEPT" != yes ]; then   # a Chromecast keeps its wizard anyway: nothing to ask
+  # 4.3.8 (reports 850-873): one ask was not enough. A person who forgot only the network in use, or who said «كمّل» too early, left the
+  #    wizard its network, the next run did not read it again and went on with the wizard on, so Home stayed with the stock home (856, 869,
+  #    873). Now every run that still finds a wizard-owned network asks again (up to 3 asks in all, each saying how many networks are still
+  #    the wizard's), waits, and reads the owner again before the switch. «wifi-changed» (the safe order saw the Wi-Fi change) or
+  #    URTV_WIFI_KEEP=1 (the person does not want to) ends the asking: the switch then goes on as before, with the wizard left on.
+  wifi_asks=$(grep -c '^asked' "$ASKF" 2> /dev/null) || wifi_asks=0
+  wifi_ask_open() { [ "${URTV_WIFI_KEEP:-}" != 1 ] && [ "${wifi_asks:-0}" -lt 3 ] && ! grep -q '^wifi-changed' "$ASKF" 2> /dev/null; }
+  wifi_counts() {   # «<owned by the wizard> <saved networks that say an owner>»; no network name is read or kept
+    local o; o=$("$PY" -I optimize/tv.py "dumpsys wifi" 2> /dev/null | grep -o 'cname=[^ ]*' || true)
+    echo "$(grep -c setupwraith <<< "$o" || true) $(grep -c . <<< "$o" || true)"
+  }
+  if [ -n "$STOCK" ] && wifi_ask_open && [ "$CAST_KEPT" != yes ]; then   # a Chromecast keeps its wizard anyway: nothing to ask
     res=$("$PY" -I optimize/tv.py "cmd package resolve-activity --brief -c android.intent.category.HOME -a android.intent.action.MAIN" 2> /dev/null) || res=""
     if [ -n "$res" ] && ! grep -q sa.urtv.home <<< "$res" && wraith_answers_home && [ "$(wifi_owner)" = owned ]; then
       mkdir -p "$(dirname "$ASKF")"
-      echo "asked $(date '+%Y-%m-%d %H:%M:%S')" > "$ASKF"
+      read -r own_n own_all <<< "$(wifi_counts)"
+      echo "asked $(date '+%Y-%m-%d %H:%M:%S') owned=${own_n:-0}/${own_all:-0}" >> "$ASKF"
       echo "Home switch paused, nothing was changed: this TV's setup wizard (setupwraith) owns the saved Wi-Fi network, so it cannot be turned off without deleting the network, and with it on Home mostly stays with the stock home. The person can move the network to the TV's Settings: forget it and join it again. Not an error."
       echo "للشخص: انسَ كل شبكات الواي فاي المحفوظة من إعدادات التلفزيون ← الشبكة (كلها، لا الحالية فقط)، وارجع اتصل بشبكتك بنفس كلمة المرور (خلّها قدامك قبل)، وبعدها قل لي «كمّل»."
+      if [ "$wifi_asks" -gt 0 ]; then
+        echo "للشخص (المرة $((wifi_asks + 1)) من 3): الشبكة ما زالت باسم «وسيط الإعداد» (${own_n:-0} من ${own_all:-0} شبكات محفوظة تقول مالكها). غالباً بقيت شبكة محفوظة ما انسيتها: افتح قائمة الشبكات المحفوظة وانسَ كل واحدة فيها، لا اللي متصل فيها بس، وبعدها اتصل بشبكتك من جديد وقل لي «كمّل»."
+      elif [ "${own_all:-0}" -gt 1 ]; then
+        echo "للشخص: في التلفزيون ${own_all} شبكات محفوظة، منها ${own_n:-0} باسم «وسيط الإعداد»: انسَ كلها."
+      fi
       # 0b. This run waits for the person (4.1 reports: about 27 setups stopped here and needed a second run): the owner is read again every
       #     15 s, for up to URTV_WIFI_WAIT seconds (600; 0 = stop at once, as before). Once the network is no longer the wizard's, the switch
       #     goes on in the safe order (below). While the TV leaves and rejoins its network it may not answer for a while: those reads are quiet
@@ -360,7 +420,7 @@ if [ "$what" = launcher ] || [ "$what" = all ]; then
         echo "The saved Wi-Fi network is no longer the setup wizard's (the person forgot it and joined it again): the home switch goes on now, in the safe order."
       else
         [ "$wifi_wait" -gt 0 ] && echo "The network is still the setup wizard's after $(( (wifi_wait + 59) / 60 )) minutes."
-        echo "After «كمّل»: the same command again (optimize/run.sh, or optimize/install.sh launcher). If the TV does not answer then, optimize/find-tv.sh first (its address may have changed). If the person does not want to, the same command too: it does not ask again, and goes on as before."
+        echo "After «كمّل»: the same command again (optimize/run.sh, or optimize/install.sh launcher). If the TV does not answer then, optimize/find-tv.sh first (its address may have changed). The command reads the owner again and asks again if the network is still the wizard's (up to 3 asks in all). If the person does not want to, run it with URTV_WIFI_KEEP=1: it does not ask again and goes on as before."
         exit 5
       fi
     fi
@@ -768,6 +828,26 @@ if [ "$what" = launcher ] || [ "$what" = all ]; then
     echo "Launcher is home. Press Home from inside an app to double-check."
   fi
   echo "Undo everything: optimize/reset.sh"
+fi
+
+# 4.3.8: the apps of one release stay on one build. The rescue app (only a TV that has it; not every release carries it) is updated with the
+# others, and a TV whose apps still differ is told so in Arabic (the Doctor found 15 of 60 TVs with home, screensaver and rescue on different builds).
+if [ "$what" = saver ] || [ "$what" = launcher ] || [ "$what" = all ]; then
+  if "$PY" -I optimize/tv.py "pm list packages sa.urtv.rescue" 2> /dev/null | tr -d '\r' | grep -qx "package:sa.urtv.rescue"; then
+    if curl_get -fsI -o /dev/null "$REL/urtv-rescue.apk"; then
+      push_install urtv-rescue.apk sa.urtv.rescue
+    else
+      echo "تنبيه: «إنقاذ تلفزيونك» مثبّت لكن النسخة ${APK_TAG:-apk-latest} ما فيها ملفه، فبقي على نسخته. حدّثه من رابط Downloader الثابت (docs/RESCUE.md)."
+    fi
+  fi
+  codes=""
+  for pkg in sa.urtv.home sa.urtv.screensaver sa.urtv.rescue; do
+    c=$("$PY" -I optimize/tv.py "dumpsys package $pkg 2> /dev/null | grep versionCode= | sed -n 1p" 2> /dev/null | sed -n 's/.*versionCode=\([0-9][0-9]*\).*/\1/p' | sed -n 1p) || c=""
+    [ -z "$c" ] || codes="$codes $pkg=$c"
+  done
+  if [ "$(printf '%s\n' $codes | sed 's/.*=//' | sort -u | wc -l)" -gt 1 ]; then
+    echo "تنبيه: تطبيقات تلفزيونك على نسخ مختلفة:$codes. شغّل optimize/install.sh all مرة ثانية؛ إذا بقي الاختلاف قل للشخص أن يحدّث من «تحديث تلفزيوني» في التلفزيون."
+  fi
 fi
 
 # The report's «Versions:» line was written by run.sh before this install: say what is on the TV now, so run.sh's report

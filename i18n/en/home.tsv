@@ -101,7 +101,6 @@ HDMI ARC (مضخم أو ساوند بار)	HDMI ARC (amplifier or soundbar)
 كل المصادر	All inputs
 الإعدادات	Settings
 إلغاء	Cancel
-إعدادات تلفزيونك	Your TV settings
 لإطفاء الشاشة: فعّل «%s»	To turn the screen off, enable “%s”
 أدخل الرمز	Enter PIN
 هذا مقفل بالرمز الأبوي	This is locked with the parental PIN
@@ -127,7 +126,6 @@ HDMI ARC (مضخم أو ساوند بار)	HDMI ARC (amplifier or soundbar)
 إعدادات الصوت	Sound settings
 شاشة التوقف	Screensaver
 ابدأها الآن	Start it now
-الأذان والمفضلة والمظهر	Adhan, favorites, look
 يعمل: باقي %s د	On: %s min left
 ١٥ إلى ٩٠ دقيقة	15 to 90 minutes
 أُلغي · اضغط اختيار للبدء	Cancelled · press OK to start
@@ -353,7 +351,8 @@ HDMI ARC (مضخم أو ساوند بار)	HDMI ARC (amplifier or soundbar)
 افتح القفل	Unlock
 أضف للمفضلة	Add to favorites
 أزل من المفضلة	Remove from favorites
-أُخفي، ويرجع من «تعديل التطبيقات»	Hidden. Bring it back from “Edit apps”
+أُخفي، ويرجع من الإعدادات: «التطبيقات المخفية»	Hidden. Bring it back from Settings: “Hidden apps”
+ما فيه تطبيقات مخفية	No hidden apps
 فُتح القفل	Unlocked
 قُفل، ويطلب الرمز	Locked: it asks for the PIN
 الرقابة الأبوية متوقفة	Parental controls are off
@@ -600,7 +599,6 @@ HDMI ARC (مضخم أو ساوند بار)	HDMI ARC (amplifier or soundbar)
 متصفح إنترنت يشتغل بالريموت	A web browser you use with the remote
 يشغّل الفيديو والصوت من ذاكرة USB ومن الشبكة	Plays video and audio from a USB stick and from the network
 خلّ تلفزيونك يفتح على UrTV	Make your TV open on UrTV
-اضغط هنا وكمّل إعداد تلفزيوني (دقيقتين)	Press here and finish Set Up Your TV (two minutes)
 لاحقاً	Later
 تخصيص	Customise
 اختر ما يظهر ورتّبه بالأسهم	Pick what shows and move it with the arrows
@@ -645,3 +643,55 @@ HDMI ARC (مضخم أو ساوند بار)	HDMI ARC (amplifier or soundbar)
 يحتاج تفعيل، اضغط للتفعيل	Needs turning on, press to set up
 فعّل «%s»	Turn on “%s”
 يحتاج تفعيل	Needs turning on
+لا يوجد اتصال بالإنترنت، تحقق من الشبكة	No internet connection, check the network
+المحطة لا تردّ الآن، جرّب بعد قليل	The station is not answering, try again soon
+صيغة هذا البث غير مدعومة على هذا التلفزيون	This stream format is not supported on this TV
+توقف البث بعد %s محاولات	The stream stopped after %s tries
+نحاول نرجّع البث…	We are trying to bring the stream back…
+نحاول نرجّع البث… لا يوجد إنترنت	We are trying to bring the stream back… no internet
+نحاول نرجّع البث… المحطة لا تردّ	We are trying to bring the stream back… the station is not answering
+نحاول نرجّع البث… البث يتقطّع	We are trying to bring the stream back… the stream keeps cutting
+متجر لتطبيقات التلفزيون المفتوحة المصدر، يثبّتها من صفحاتها على GitHub. تطبيق من طرف ثالث، ما جرّبناه بأنفسنا. التطبيقات اللي يثبّتها على مسؤوليتك.	A store of open-source TV apps; it installs them from their GitHub pages. A third-party app we haven't vetted ourselves. Apps it installs are at your own risk.
+للطقس والصلاة	For weather and prayer
+وين أنت؟ اختر مدينتك عشان الطقس والصلاة	Where are you? Pick your city for the weather and prayer times
+اختر المدينة	Choose city
+الألعاب	Games
+تلفزيونك	Your TV
+حدّث الآن	Update now
+العب مع العائلة	Play with the family
+الألعاب والمباريات والإعدادات	Games, matches and settings
+حدّث شاشة التوقف عشان تطلع الألعاب والمزايا الجديدة	Update the screensaver app to get the games and the new features
+حدّث الشاشة الرئيسية عشان تعمل مزايا شاشة التوقف الجديدة	Update the home app so the screensaver's new features work
+شكل اللوحة	Panel layout
+عريض	Wide
+طولي	Tall
+ثبّت الجزء الثاني	Install the second part
+الإعدادات والمدينة والفرق وشاشة التوقف في الجزء الثاني من UrTV، وهو غير مثبّت على هذا التلفزيون.	Settings, the city, teams and the screensaver are in the second part of UrTV, which is not installed on this TV.
+نزّل وثبّت	Download and install
+جرّب مرة ثانية	Try again
+وافق على التثبيت في الشاشة التي ظهرت	Agree to the install on the screen that appeared
+أو من تطبيق Downloader: اكتب الكود	Or in the Downloader app: type the code
+تم التثبيت. افتح الإعدادات من جديد	Installed. Open the settings again
+اسمح لـ UrTV بالتثبيت في الشاشة التي ظهرت، ثم ارجع	Allow UrTV to install on the screen that appeared, then come back
+يثبّت…	Installing…
+الملف ليس موقّعًا بمفتاح UrTV، فما ثبّتناه	The file is not signed with UrTV's key, so it was not installed
+الملف ليس الجزء الثاني من UrTV، فما ثبّتناه	The file is not the second part of UrTV, so it was not installed
+صار خطأ، تبي ترسل تقرير؟	Something went wrong. Send a report?
+انت على النسخة التجريبية، إذا شفت شي غريب أرسل ملاحظة	You are on the beta. If you see anything odd, send a note
+أرسل ملاحظة	Send a note
+تمام	OK
+نسخة تجريبية	Beta version
+هذا التحديث نسخة تجريبية: فيها مزايا جديدة وقد تكون فيها أخطاء. تبي تحمّلها؟	This update is a beta: it has new features and may have bugs. Download it?
+حمّل	Download
+هذا التلفزيون ما فيه متصفح النظام، فالصفحة ما تفتح	This TV has no system browser (WebView), so the page cannot open
+تلفزيونك توقف أكثر من مرة عند التشغيل	UrTV stopped more than once while starting
+افتح الشاشة الأصلية للتلفزيون، أو جرّب مرة ثانية. إذا تكرر، أرسل تقرير من مساعدك	Open the TV's own home screen, or try again. If it keeps happening, send a report through your assistant
+افتح الشاشة الأصلية	Open the TV's home screen
+حاول مرة ثانية	Try again
+ما لقينا شاشة أصلية مفعّلة، افتح الإعدادات من زر الإعدادات في الريموت	No TV home screen is turned on; open Settings with the remote's Settings button
+جرّب مرة ثانية. إذا تكرر، أرسل تقرير من مساعدك	Try again. If it keeps happening, send a report through your assistant
+ثبّته	Install it
+ساعدنا نحسّن UrTV، ثبّت فحص تلفزيونك، مجاني	Help us improve UrTV: install the TV check, free
+افتح Downloader واكتب الرمز	Open Downloader and enter the code
+فحص تلفزيونك	UrTV Doctor
+يفحص تلفزيونك ويقول لك وش فيه، مجاني	Checks your TV and tells you what is wrong, free

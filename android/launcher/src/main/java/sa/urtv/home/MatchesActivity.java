@@ -46,7 +46,12 @@ public class MatchesActivity extends Activity {
         ConfigSnapshot cfg = ConfigSnapshot.read(this);
         final int ground = cfg.pagesDark ? Color.rgb(0x17, 0x18, 0x1B) : Color.rgb(0xF4, 0xF2, 0xEC);   // the page's own ground (dark, or sand), before its first frame
         getWindow().setBackgroundDrawable(new android.graphics.drawable.ColorDrawable(ground));   // and the window's, so no other colour shows while the view is not yet drawn
-        web = new WebView(this);
+        web = WebViews.make(this);
+        if (web == null) {   // 4.3.5: no WebView on this TV: say so and go back, never a crash
+            android.widget.Toast.makeText(this, S.t("هذا التلفزيون ما فيه متصفح النظام، فالصفحة ما تفتح"), android.widget.Toast.LENGTH_LONG).show();
+            finish();
+            return;
+        }
         web.setBackgroundColor(ground);
         web.setAlpha(0f);   // not shown (alpha, not INVISIBLE: a view that is not drawn gets no visual-state callback) until the page has painted its first frame
         final Runnable reveal = () -> { if (web != null) web.setAlpha(1f); };
@@ -98,9 +103,22 @@ public class MatchesActivity extends Activity {
         web.requestFocus();
     }
 
+    private boolean teamsOpened;
+
+    /** «فرقي»: the screensaver's settings open the teams chooser at once; coming back, the page is made again with the new teams */
+    void openTeams() {
+        android.content.Intent i = new android.content.Intent(android.content.Intent.ACTION_MAIN).setClassName("sa.urtv.screensaver", "sa.urtv.screensaver.SettingsActivity").putExtra("manageTeams", true);
+        if (Parental.state(this).kids) return;   // kids mode: the settings are behind the PIN, not here
+        // 4.3.2: the second app (it holds the teams and the leagues) is not installed: «ثبّت الجزء الثاني» opens, never nothing; back here the page is made again
+        if (getPackageManager().resolveActivity(i, 0) == null) i = new android.content.Intent(this, InstallSaverActivity.class);
+        teamsOpened = true;
+        try { startActivity(i); } catch (RuntimeException e) { teamsOpened = false; }
+    }
+
     @Override protected void onResume() {
         super.onResume();
         if (web != null) { web.onResume(); web.resumeTimers(); }
+        if (teamsOpened) { teamsOpened = false; recreate(); }   // back from «فرقي»: the page is made again with the new teams
     }
 
     @Override protected void onPause() {
@@ -127,6 +145,15 @@ public class MatchesActivity extends Activity {
         /** «شاهد المباراة» starts the Player from this activity, for a result (MatchApp's contract); held weakly, the page may outlive it */
         private final java.lang.ref.WeakReference<android.app.Activity> act;
         Bridge(Context c, android.app.Activity a) { this.c = c; this.act = new java.lang.ref.WeakReference<>(a); }
+
+        /** 4.3.1 «فرقي»: the settings' teams chooser (the screensaver app, behind its lock like «إعدادات تلفزيونك»); the page is made again when it comes back */
+        @JavascriptInterface public boolean openTeams() {
+            final android.app.Activity a = act.get();
+            if (!(a instanceof MatchesActivity) || a.isFinishing()) return false;
+            final MatchesActivity m = (MatchesActivity) a;
+            a.runOnUiThread(new Runnable() { public void run() { m.openTeams(); } });
+            return true;
+        }
 
         @JavascriptInterface public boolean remind(String text, double at) { return MatchReminder.add(c, text, (long) at); }
 

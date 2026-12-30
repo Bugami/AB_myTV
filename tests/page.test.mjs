@@ -2213,11 +2213,11 @@ for (const [width, height] of [[1920, 1080], [1280, 720], [960, 540]]) {
       rows[2].startsWith('الأهلي ٣ - ١ الخليج') && rows[2].includes('انتهت'), rows.slice(0, 4).join(' | '));
     await o.ctx.close();
   }
-  {   // 4.5 h after kick-off (Thursday 22:30 UTC): shown with no score, not asked for yet (under 6 h)
+  {   // 4.5 h after kick-off (Thursday 22:30 UTC): shown with no score, asked for at once (4.3.9: no 6 h wait)
     const o = await open2(new Date('2026-10-22T22:30:00Z'), { strStatus: 'NS' });
     const rows = await rowsOf(o.p);
-    check('a past game still «NS» under 6 h after kick-off: shown with no score, no lookup yet',
-      rows.some(t => t.startsWith('الأهلي × الخليج') && !/بعد|[٠-٩] - [٠-٩]/.test(t)) && !o.asked.length, o.asked.join() + ' / ' + rows.slice(0, 4).join(' | '));
+    check('a past game still «NS» 4.5 h after kick-off: shown with no score, and asked for now (not after 6 h)',
+      rows.some(t => t.startsWith('الأهلي × الخليج') && !/بعد|[٠-٩] - [٠-٩]/.test(t)) && o.asked.join() === GAME, o.asked.join() + ' / ' + rows.slice(0, 4).join(' | '));
     await o.ctx.close();
   }
   {   // the order: results, the unscored past game, live, then the rest by time
@@ -2336,6 +2336,9 @@ for (const [width, height] of [[1920, 1080], [1280, 720], [960, 540]]) {
   r = await rotate('own=2&ownmode=mix');
   check('own photos, mix: theirs join ours in the rotation', ownSeen(r).length === 2 && hosted(r).length > 0, r.seen.join(' '));
 
+  r = await rotate('own=3&ownmode=album');
+  check('own photos, album (4.3.1): they stay out of the background rotation (none of them is ever the photo), ours rotates as it did', ownSeen(r).length === 0 && hosted(r).length > 0, r.seen.join(' '));
+
   r = await rotate('own=2');
   check('own photos: mix is the default mode', ownSeen(r).length === 2 && hosted(r).length > 0, r.seen.join(' '));
 
@@ -2351,6 +2354,52 @@ for (const [width, height] of [[1920, 1080], [1280, 720], [960, 540]]) {
 
   r = await rotate('own=2&ownmode=only', { failOwn: true });
   check('own photos, only, unreadable: a bundled photo shows, never an empty screen', r.seen.every(u => u !== '' && u !== 'none') && bundled(r).length > 0, r.seen.join(' '));
+
+  // 4.3.1 «ألبوم صوري»: the card's options (#albumfit=fill, #albumsize=tall, #albumtitle=0, #albummode=ten|minute) and their defaults
+  {
+    const album = async hash => {
+      const net = r2 => { if (r2.request().url().startsWith(OWN)) { r2.fulfill({ contentType: 'image/jpeg', body: JPEG }); return true; } return false; };
+      const o = await open('tv.html', 'own=3&ownmode=mix&panel=album&photos=60' + hash, { net });
+      await o.p.waitForSelector('li.alb .af img.on', { timeout: 6000 }).catch(() => {});
+      const d = await o.p.evaluate(() => {
+        const li = document.querySelector('li.alb'), af = li && li.querySelector('.af'), img = li && li.querySelector('img'), card = li && li.closest('.week'), hd = card && card.querySelector('.hd');
+        return { fill: !!li && li.classList.contains('fill'), tall: !!li && li.classList.contains('tall'), fit: img ? getComputedStyle(img).objectFit : '', pos: img ? getComputedStyle(img).objectPosition : '',
+          h: af ? af.getBoundingClientRect().height : 0, notitle: !!card && card.classList.contains('notitle'), hd: hd ? getComputedStyle(hd).display : 'none?', ms: CONFIG.albumMs, title: hd ? hd.textContent : '' };
+      });
+      await o.ctx.close();
+      return { ...d, errors: o.errors };
+    };
+    const base = await album('');
+    check('album card: by default the whole photo is shown (contain), the title is there, 4 s', !base.fill && !base.tall && base.fit === 'contain' && !base.notitle && base.hd !== 'none' && base.ms === 4000 && /ألبوم صوري/.test(base.title), JSON.stringify(base));
+    const fill = await album('&albumfit=fill');
+    check('album card, fill: the card is filled (cover) and the top third is kept (50% 33%)', fill.fill && fill.fit === 'cover' && /^50% 33(\.\d+)?%$/.test(fill.pos), JSON.stringify(fill));
+    const tall = await album('&albumsize=tall');
+    check('album card, tall: the photo is clearly higher than the normal one (about twice, less where the card had to step down)', tall.tall && tall.h > base.h * 1.4, JSON.stringify([tall.h, base.h]));
+    const bare = await album('&albumtitle=0');
+    check('album card, title off: «ألبوم صوري» is not drawn above the photo', bare.notitle && bare.hd === 'none', JSON.stringify(bare));
+    const ten = await album('&albummode=ten'), minute = await album('&albummode=minute'), date = await album('&albumdate=0');
+    check('album card: every 10 s, every minute; the others as before', ten.ms === 10000 && minute.ms === 60000 && date.ms === 4000 && !date.fill, JSON.stringify([ten.ms, minute.ms, date.ms]));
+    check('album card: no page error with any option', [base, fill, tall, bare, ten, minute, date].every(x => x.errors.length === 0), JSON.stringify([base, fill, tall, bare].map(x => x.errors)));
+  }
+
+  // 4.3.1 «نص أوضح» (#clear=1): the sheet's greys turn to the full ink, the gold/green/red stay, nothing else moves
+  {
+    const probe = async hash => {
+      const o = await open('tv.html', 'city=الرياض&photos=60' + hash, {});
+      const d = await o.p.evaluate(() => {
+        const css = [...document.querySelectorAll('style')].map(x => x.textContent).join('\n'), rgb = c => c.replace(/\s/g, '');
+        const probe = (cls, prop = 'color') => { const e = document.createElement('div'); e.className = cls; e.style.cssText = 'position:absolute;left:0;top:0'; document.body.appendChild(e); const v = getComputedStyle(e)[prop]; e.remove(); return rgb(v); };
+        return { dim: getComputedStyle(document.documentElement).getPropertyValue('--dim').trim().toUpperCase(), greys: (css.match(/(?<![-\w])color:#(?:B9AE96|A79C85|9C9279|8F8670|CFC5AD|D8CDB6|E6DCC4|9FB8A8)\b/gi) || []).length,
+          gold: getComputedStyle(document.documentElement).getPropertyValue('--gold').trim().toUpperCase(), up: (css.match(/\.up\{color:#?[^;}]*/) || [''])[0], clear: CONFIG.clear, fsLight: (css.match(/--fs:#4B514D/g) || []).length, fsDark: (css.match(/--fs:rgba\(255,255,255,\.74\)/g) || []).length };
+      });
+      await o.ctx.close();
+      return { ...d, errors: o.errors };
+    };
+    const off = await probe(''), on = await probe('&clear=1');
+    check('clear text: off, the page is as it was (the greys and the dim token are in the sheet, clear false)', !off.clear && off.greys > 10 && off.dim === '#C3B8A2' && off.fsLight > 0 && off.fsDark > 0, JSON.stringify(off));
+    check('clear text: on, no grey text colour is left in the sheet, --dim and the football tokens are full ink, the gold stays', on.clear && on.greys === 0 && on.dim === '#FFFFFF' && on.fsLight === 0 && on.fsDark === 0 && on.gold === off.gold, JSON.stringify(on));
+    check('clear text: no page error either way', off.errors.length === 0 && on.errors.length === 0, JSON.stringify([off.errors, on.errors]));
+  }
 
   // no hosted index yet (first start, offline): theirs join the bundled photos
   {
@@ -4477,9 +4526,11 @@ const CARD_KINDS_TEST = ['shows','prayers','forecast','hourly','prayerrow','next
     // that moves nothing (offline, the games' failed load redraws the cards) now and then repaints a tile a little apart, 900-950 px
     // at most 21/255 at 960x540 between two seams, in next's own page before and after it. It landed in one of the two pages and
     // not the other, even after a wait for the loaders and one more redraw. The photo's placement is the same code in both pages.
-    // the photo's own dimming (--dim, set per photo from its brightness) is pinned too: the rotation is shuffled now, so which photo comes first at this moment is not the same in the two
+    // the photo's own dimming (--pdim, set per photo from its brightness) is pinned too: the rotation is shuffled now, so which photo comes first at this moment is not the same in the two
     // pages, and its dimming moved every pixel of the frame by a few levels (the 15 checks of 4.3: 1,994,324 px at most 9/255). The layout is what is compared.
-    await o.p.addStyleTag({ content: '.photo{background-image:none!important;background-color:#4a4238!important;--dim:.5!important}' });
+    await o.p.addStyleTag({ content: '.photo{background-image:none!important;background-color:#4a4238!important;--dim:.5!important;--pdim:.5!important}'   // both names: --pdim is the photo's darkness, --dim the colour
+      // 4.4: the cards and the bottom row changed their look on purpose (the card review); what is compared is the clock and where things are
+      + '.week,.bottom .panel{visibility:hidden!important}' });
     await o.p.evaluate(() => document.fonts.ready);
     await o.p.waitForFunction(() => typeof BUSY !== 'object' || !Object.values(BUSY).some(Boolean), null, { timeout: 8000 }).catch(() => {});
     let png = await o.p.screenshot({ animations: 'disabled' });

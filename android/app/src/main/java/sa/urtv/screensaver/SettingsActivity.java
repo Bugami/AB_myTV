@@ -87,6 +87,10 @@ public class SettingsActivity extends Activity {
         prefs = new Prefs(this);
         if (getIntent().hasExtra("hubAt")) { screen = getIntent().getStringExtra("screen"); hubAt = getIntent().getStringExtra("hubAt"); }   // pickLang: back on its button
         UpdateJob.schedule(this);
+        final boolean askCity = getIntent().getBooleanExtra("pickCity", false);   // 4.3.1: the home's «المدينة» (control center, the question bar) opens the chooser at once
+        getIntent().removeExtra("pickCity");
+        final boolean askTeams = getIntent().getBooleanExtra("manageTeams", false);   // 4.3.1: the matches page's «فرقي»
+        getIntent().removeExtra("manageTeams");
         // the glass look of all our screens: the home's photo, small and blurred once (GlassSource), under its veil; glass tiles and rows
         root = new FrameLayout(this);
         root.setLayoutDirection(Dir.layout());
@@ -134,6 +138,14 @@ public class SettingsActivity extends Activity {
         root.addView(column, new FrameLayout.LayoutParams(-1, -1));
         setContentView(root);
         render();
+        if (askCity) root.post(new Runnable() { public void run() { pickCity(); } });
+        if (askTeams) root.post(new Runnable() { public void run() { manageTeams(); } });
+    }
+
+    @Override protected void onNewIntent(Intent in) {   // 4.3.1: «المدينة» of the home again while the settings are already open
+        super.onNewIntent(in);
+        if (in.getBooleanExtra("pickCity", false)) { in.removeExtra("pickCity"); pickCity(); }
+        if (in.getBooleanExtra("manageTeams", false)) { in.removeExtra("manageTeams"); manageTeams(); }
     }
 
     /** A picker's live preview (a WebView running the page) is let go while another app is in front, and drawn again on return; null when no picker is open. */
@@ -170,6 +182,12 @@ public class SettingsActivity extends Activity {
     /** Back on a category's rows (or on «البطاقات», «المزيد») goes back to the screen its button is on, the focus on that button; on the first screen it leaves. */
     @Override public boolean dispatchKeyEvent(android.view.KeyEvent e) {
         if (e.getAction() == android.view.KeyEvent.ACTION_DOWN) returnWant = null;   // the person moves: the focus is theirs again
+        if (okHold.key(e.getKeyCode(), e.getAction(), android.os.SystemClock.uptimeMillis())) {
+            // a build waited for this release: the row that saw the press takes its click first, then the list is built
+            boolean done = super.dispatchKeyEvent(e);
+            if (!isFinishing() && !isDestroyed()) render();
+            return done;
+        }
         return super.dispatchKeyEvent(e);
     }
 
@@ -213,7 +231,10 @@ public class SettingsActivity extends Activity {
      * list stays where it was scrolled to. A screen just opened starts at its top: the first row, or on the categories the tile last
      * opened (the first one the first time).
      */
+    private final OkHold okHold = new OkHold();   // 4.3.4: a build while OK is held waits for its release (the first press was lost)
+
     private void render() {
+        if (okHold.defer(android.os.SystemClock.uptimeMillis())) return;   // done at OK's release, after its click (dispatchKeyEvent)
         latinDigits = DigitsText.isLatin(prefs.digits());
         List<View> before = rows();
         View had = entering ? null : focusedRow();
@@ -258,6 +279,7 @@ public class SettingsActivity extends Activity {
 
         // the place, then how its times are worked out, then the minutes of one's own mosque; the line under them says which is which
         header("الموقع");
+        row("تغيير المدينة", Words.city(prefs.city()), R.drawable.ic_place, new Runnable() { public void run() { pickCity(); } });   // the first button of the first screen runs this one (SettingsHub.CITY)
         row("الدولة", Location.countryLabel(prefs.cityCountry(), prefs.cityTz()), R.drawable.ic_place, new Runnable() { public void run() { pickCountry(); } });
         row("المدينة", Words.city(prefs.city()), R.drawable.ic_place, new Runnable() { public void run() { pickCity(); } });
 
@@ -278,7 +300,7 @@ public class SettingsActivity extends Activity {
         row("تطبيق المباريات", matchAppLabel(), R.drawable.ic_play, new Runnable() { public void run() { pickMatchApp(); } });
 
         row("الدوريات كاملة", leaguesLabel(), R.drawable.ic_trophy,
-            new Runnable() { public void run() { pickLeagues(); } });
+            new Runnable() { public void run() { startActivity(new Intent(SettingsActivity.this, LeaguesActivity.class)); } });   // 4.3.1 «اختر دورياتك»: one screen (the older dialogs below stay for saver.sh's sake)
 
         row("رياضات أخرى", labels(Prefs.EVENTS, prefs.list("events"), "بدون"), R.drawable.ic_trophy,
             new Runnable() { public void run() { pickMany("events", "رياضات أخرى", Prefs.EVENTS, "بدون اختيار = بدون"); } });
@@ -302,10 +324,22 @@ public class SettingsActivity extends Activity {
         row("شريط السنة تحت الساعة", prefs.yearStrip() ? "يعمل · نقاط السنة تحت الساعة، واليوم يلمع" : "متوقف", R.drawable.ic_eye,
             new Runnable() { public void run() { prefs.setYearStrip(!prefs.yearStrip()); render(); } });
         // «ألبوم صوري» (the card): how fast the photos change, and the date under each
-        row("صورة كل دقيقة في ألبوم صوري", prefs.albumMinute() ? "مفعّل" : "متوقف · تتبدل كل ٤ ثوانٍ", R.drawable.ic_eye,
-            new Runnable() { public void run() { prefs.setAlbumMinute(!prefs.albumMinute()); render(); } });
-        row("تاريخ الصورة في ألبوم صوري", prefs.albumDate() ? "ظاهر · تحت الصورة" : "مخفي", R.drawable.ic_eye,
+        row("سرعة ألبوم صوري", "minute".equals(prefs.albumMode()) ? "كل دقيقة" : "ten".equals(prefs.albumMode()) ? "كل ١٠ ثوانٍ" : "كل ٤ ثوانٍ", R.drawable.ic_eye,
+            new Runnable() { public void run() { String m = prefs.albumMode(); prefs.setAlbumMode("seconds".equals(m) ? "ten" : "ten".equals(m) ? "minute" : "seconds"); render(); } });
+        row("تاريخ الصورة في ألبوم صوري", prefs.albumDate() ? "ظاهر تحت الصورة" : "مخفي", R.drawable.ic_eye,
             new Runnable() { public void run() { prefs.setAlbumDate(!prefs.albumDate()); render(); } });
+        row("عنوان ألبوم صوري", prefs.albumTitle() ? "ظاهر فوق الصورة" : "مخفي", R.drawable.ic_eye,
+            new Runnable() { public void run() { prefs.setAlbumTitle(!prefs.albumTitle()); render(); } });
+        row("شكل صورة ألبوم صوري", "fill".equals(prefs.albumFit()) ? "تملأ البطاقة وأعلاها يبقى" : "كاملة بلا قص", R.drawable.ic_eye,
+            new Runnable() { public void run() { prefs.setAlbumFit("fill".equals(prefs.albumFit()) ? "fit" : "fill"); render(); } });
+        row("حجم ألبوم صوري", "tall".equals(prefs.albumSize()) ? "طويل بضعف الارتفاع" : "عادي", R.drawable.ic_eye,
+            new Runnable() { public void run() { prefs.setAlbumSize("tall".equals(prefs.albumSize()) ? "normal" : "tall"); render(); } });
+        // «توهّج لون التطبيق»: the wash behind the focused app on the home; off until the person turns it on
+        row("توهّج لون التطبيق", "on".equals(prefs.glowMode()) ? "مفعّل" : "light".equals(prefs.glowMode()) ? "خفيف" : "مطفأ", R.drawable.ic_eye,
+            new Runnable() { public void run() { prefs.setGlowMode("off".equals(prefs.glowMode()) ? "light" : "light".equals(prefs.glowMode()) ? "on" : "off"); render(); } });
+        // «نص أوضح»: the grey words and numbers of the home and the screensaver in the look's full text colour (white; the dark ink in a light look)
+        row("نص أوضح", prefs.clearText() ? "مفعّل الكلام الرمادي بلون النص الكامل" : "متوقف", R.drawable.ic_eye,
+            new Runnable() { public void run() { prefs.setClearText(!prefs.clearText()); render(); } });
         // shown by default as always; OK hides it (and shows it again)
         row("المناسبة القادمة", prefs.occasion() ? "ظاهرة · أسفل الشاشة في الوسط: كم باقي على رمضان والأعياد، والإفطار والإمساك في رمضان" : "مخفية", R.drawable.ic_eye,
             new Runnable() { public void run() { prefs.setOccasion(!prefs.occasion()); render(); } });
@@ -361,12 +395,18 @@ public class SettingsActivity extends Activity {
         final boolean isHome = isOurHome();
         row("اجعل UrTV الشاشة الرئيسية", isHome ? "✓ UrTV هو الشاشة الرئيسية" : "اضغط وكمّل إعداد تلفزيوني (دقيقتان)", R.drawable.ic_eye,
             new Runnable() { public void run() { if (!isHome) openSetup(); } });
+        // «إعداد تلفزيوني» (4.3.1): always there, even when UrTV is already the home, to run «جهّز كل شي» again (after a system update) or «تراجع»
+        row("إعداد تلفزيوني", "شغّل الإعداد من جديد، أو تراجع عن تغييراته", R.drawable.ic_eye, new Runnable() { public void run() { openSetup(); } });
         // «تخلّص من واجهة المصنع»: who the TV's home screen is (the launcher's FactoryActivity: the checks, two confirmations, the PIN); «رجّع واجهة المصنع» while it is on
         homeCleanSeen();
         final boolean factoryOn = Boolean.TRUE.equals(factorySeen);
         final Runnable factoryGo = new Runnable() { public void run() { openFactory(); } };
         if (factoryOn) row("رجّع واجهة المصنع", "مفعّل واجهة المصنع معطّلة، وبضغطة ترجع", R.drawable.ic_eye, factoryGo);
         else row("تخلّص من واجهة المصنع", "عطّل واجهة المصنع وخلّ UrTV هو الأساس، وبضغطة ترجع", R.drawable.ic_eye, factoryGo);
+        // 4.3.2 «قبل ما تحذف التطبيق…»: «تخلّص من واجهة المصنع» turns the TV's own home off; deleting UrTV after it left a black screen (no home at all). The row says so and
+        // where the undo is, and opens «رجّع واجهة المصنع» from its own button.
+        row("قبل ما تحذف التطبيق…", factoryOn ? "واجهة المصنع معطّلة الحين: ارجعها قبل ما تحذف UrTV" : "اقرأ هذا قبل ما تحذف UrTV من التلفزيون", R.drawable.ic_eye,
+            new Runnable() { public void run() { uninstallWarning(factoryOn); } });
         // «UrTV النظيف»: the essentials only; the launcher's CleanActivity says what it does first and asks for the confirmation (and the family PIN)
         // the line says «مفعّل» (the on/off rule: the value starts with the state word) while the mask is on; the home answers (read once per visit, the last answer kept)
         row("\u2066UrTV\u2069 النظيف", Boolean.TRUE.equals(homeCleanSeen()) ? "مفعّل الأساسيات فقط، وبضغطة ترجع الشاشة الكاملة" : "الأساسيات فقط، وبضغطة ترجع الشاشة الكاملة", R.drawable.ic_eye, new Runnable() { public void run() { openClean(); } });
@@ -437,7 +477,7 @@ public class SettingsActivity extends Activity {
         row("تحكم من الجوال", "تشغيله وإيقافه وربط جوال، وفي الشاشة حالته الآن", R.drawable.ic_settings,
             new Runnable() { public void run() { openPhoneControl(); } });
         // «كل التطبيقات»: the home screen's «تعديل التطبيقات», or the order by name again (what is hidden stays hidden)
-        row("ترتيب كل التطبيقات", "تحريكها وإخفاؤها على الشاشة الرئيسية، أو الرجوع للترتيب الأصلي", R.drawable.ic_star,
+        row("ترتيب كل التطبيقات", "تحريكها وإخفاؤها وإرجاع المخفية، أو الرجوع للترتيب الأصلي", R.drawable.ic_star,
             new Runnable() { public void run() { pickAppsOrder(); } });
         // what an app's options box does (a long OK or Menu on the app, docs/UX-REVIEW.md) is here too: move, hide and the favourites
         // above, the locks and the app's details here
@@ -498,6 +538,11 @@ public class SettingsActivity extends Activity {
         // the page only, never the apps: people took it for the app update (rows 421, 441), so its line points to «تحديث تلفزيوني»
         View last = row("تحديث صفحة شاشة التوقف", "ينزّل أحدث صفحة للشاشة فقط · لتحديث التطبيقين: «تحديث تلفزيوني» في نفس القسم", R.drawable.ic_sync, new Runnable() { public void run() { updateNow(); } });
         if (last.getParent() == list) note(last, Updater.versionLines(this));
+        // «النسخ التجريبية» (4.3.3): the beta release first, off by default. Off again never downgrades: the newer build stays until the normal one reaches its number
+        row("النسخ التجريبية", prefs.betaOn() ? "تعمل · تجيك التحديثات قبل الكل بعد ما نجربها. ممكن يكون فيها أخطاء بسيطة" : "متوقفة · تجيك التحديثات قبل الكل بعد ما نجربها. ممكن يكون فيها أخطاء بسيطة", R.drawable.ic_sync, new Runnable() { public void run() { toggleBeta(); } });
+        // only while it is on: the report screen (its QR code carries «channel: beta» and the versions), the person types their words on the phone page
+        if (prefs.betaOn()) row("أرسل ملاحظة عن النسخة التجريبية", "رمز QR يفتح صفحة الإرسال في جوالك، وتكتب ملاحظتك هناك", R.drawable.ic_settings,
+            new Runnable() { public void run() { openReport(); } });
         if (tiles) { hub(want, wasIndex); return; }   // a screen of buttons: after the rows were made (none of them is shown on it)
         restoreFocus(want, wasIndex, scrollY);   // a screen just opened: its first row
     }
@@ -548,6 +593,7 @@ public class SettingsActivity extends Activity {
     /** Each button's icon. */
     private static int hubIcon(String cat) {
         switch (cat) {
+            case SettingsHub.CITY: return R.drawable.ic_place;
             case SettingsHub.ADHAN: return R.drawable.ic_bell;
             case SettingsHub.PLACE: return R.drawable.ic_place;
             case SettingsHub.CLOCK: return R.drawable.ic_clock;
@@ -618,6 +664,7 @@ public class SettingsActivity extends Activity {
                 Boolean on = homeAdhanSeen();   // the home's switch as last known; null when the home cannot say (not installed, or older)
                 return on == null ? "تشغيله وصوته ومؤذن الفجر" : on ? OnOff.ON_WORD : OnOff.OFF_WORD;
             }
+            case SettingsHub.CITY: return Words.city(prefs.city());
             case SettingsHub.PLACE: return Words.city(prefs.city()) + " · " + PrayerMethod.label(prefs.prayerMethod(), prefs.cityCountry(), prefs.cityTz());
             case SettingsHub.CLOCK: return ClockSetting.label(prefs.clock24()) + " · " + Prefs.digitsLabel(prefs.digits());
             case SettingsHub.LISTEN: return "زرها " + (prefs.listenPill() ? "ظاهر" : "مخفي");
@@ -628,7 +675,7 @@ public class SettingsActivity extends Activity {
             case SettingsHub.UPDATE: return Updater.versionLines(this)[0];
             case SettingsHub.REPORT: return "";
             case SettingsHub.MORE: return "";
-            case SettingsHub.SAVER: return (Prefs.idleMs(this) <= 0 ? "يبدأ وقت ما يحدده التلفاز" : "تبدأ بعد " + idleLabel()) + " · " + Prefs.panelLabel(prefs.panel());
+            case SettingsHub.SAVER: return idleSummary() + " · " + Prefs.panelLabel(prefs.panel());
             case SettingsHub.HOME: {
                 List<String> cards = new ArrayList<>();
                 for (String k : prefs.homePanels()) cards.add(Prefs.panelLabel(k, "بدون"));
@@ -1145,7 +1192,7 @@ public class SettingsActivity extends Activity {
     }
 
     /** the file from the internet (5 s to connect, 15 s to read), kept as the copy when it is a whole answer; else the copy; null when there is neither */
-    private String fetchCatalogue(java.io.File cache) {
+    static String fetchCatalogue(java.io.File cache) {
         String body = null;
         try {
             Net.Reply r = Net.get(CatalogueLeagues.URL, null, 15000, 12000, Bounded.JSON_MAX);   // IPv4 first, 4 s per address, 12 s in all (Net)
@@ -1159,12 +1206,12 @@ public class SettingsActivity extends Activity {
         return body;
     }
 
-    private static String readFile(java.io.File f) {
+    static String readFile(java.io.File f) {
         try (InputStream in = new java.io.FileInputStream(f)) { return new String(Bounded.readAll(in, Bounded.JSON_MAX), "UTF-8"); }
         catch (Exception e) { return null; }
     }
 
-    private static List<String[]> catalogueRows(String json) {
+    static List<String[]> catalogueRows(String json) {
         List<String[]> rows = new ArrayList<>();
         if (json == null) return rows;
         try {
@@ -1405,14 +1452,15 @@ public class SettingsActivity extends Activity {
     /** «ترتيب كل التطبيقات»: the mode on the home screen, or «رجوع للترتيب الأصلي»; both are the launcher's (it owns the grid). */
     private void pickAppsOrder() {
         new Dlg(this).setTitle("ترتيب كل التطبيقات")
-            .setItems(new String[] {"تعديل التطبيقات", "رجوع للترتيب الأصلي"}, (d, i) -> openAppsOrder(i == 1))
+            .setItems(new String[] {"تعديل التطبيقات", "التطبيقات المخفية", "رجوع للترتيب الأصلي"}, (d, i) -> openAppsOrder(i == 2, i == 1))
             .show();
     }
 
-    private void openAppsOrder(boolean reset) {
+    /** hidden (4.3.4): the mode on «المخفية» with its list; a home older than 4.3.4 opens the mode, where «المخفية» is the last place */
+    private void openAppsOrder(boolean reset, boolean hidden) {
         try {
             startActivity(new Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_HOME).setClassName("sa.urtv.home", "sa.urtv.home.MainActivity")
-                .putExtra(reset ? "reset_apps_order" : "edit_apps", true).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK));
+                .putExtra(reset ? "reset_apps_order" : "edit_apps", true).putExtra("apps_hidden", hidden).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK));
         } catch (RuntimeException e) {
             toast("ثبّت الواجهة الرئيسية «تلفزيونك» أولاً");
         }
@@ -1466,6 +1514,17 @@ public class SettingsActivity extends Activity {
         } catch (RuntimeException e) {
             toast("حدّث الواجهة الرئيسية «تلفزيونك» أو ثبّتها أولاً");
         }
+    }
+
+    /** 4.3.2: why UrTV is not deleted while the TV's own home is off, and how to undo it (the screen opens from «رجّع واجهة المصنع» too). */
+    private void uninstallWarning(boolean factoryOff) {
+        AlertDialog.Builder d = new Dlg(this).setTitle("قبل ما تحذف التطبيق…")
+            .setMessage(factoryOff
+                ? "واجهة المصنع معطّلة الحين، وUrTV هو الشاشة الرئيسية. إذا حذفت UrTV وهي معطّلة يبقى التلفزيون بلا شاشة رئيسية، وتطلع شاشة سوداء. اضغط «رجّع واجهة المصنع» أولاً، ثم احذف."
+                : "إذا شغّلت «تخلّص من واجهة المصنع» ثم حذفت UrTV، يبقى التلفزيون بلا شاشة رئيسية وتطلع شاشة سوداء. لا تحذفه قبل «رجّع واجهة المصنع» من هنا، أو «إعداد تلفزيوني» ثم «تراجع».")
+            .setNegativeButton("إغلاق", null);
+        if (factoryOff) d.setPositiveButton("رجّع واجهة المصنع", (x, w) -> openFactory());
+        d.show();
     }
 
     private void openClean() {
@@ -1913,7 +1972,7 @@ public class SettingsActivity extends Activity {
 
     private String ownLabel() {
         if (Own.count(this) == 0) return "لا توجد صور · يضيفها مساعدك الذكي";
-        return Own.ONLY.equals(Own.mode(this)) ? "صوري فقط" : "تُضاف إلى صور التطبيق";
+        return Own.ONLY.equals(Own.mode(this)) ? "صوري فقط" : Own.ALBUM.equals(Own.mode(this)) ? "للألبوم فقط" : "تُضاف إلى صور التطبيق";
     }
 
     /** «صوري»: photos only arrive through the owner's assistant; here the owner picks how they show, or removes them all. */
@@ -1922,12 +1981,12 @@ public class SettingsActivity extends Activity {
             toast("اطلب من مساعدك الذكي إضافة صورك (حتى ١٠)");
             return;
         }
-        String[] items = {"تُضاف إلى صور التطبيق", "صوري فقط", "حذف كل صوري"};
+        String[] items = {"تُضاف إلى صور التطبيق", "صوري فقط", "للألبوم فقط، خارج دوران الصور", "حذف كل صوري"};
         new Dlg(this).setTitle("صوري")
-            .setSingleChoiceItems(items, Own.ONLY.equals(Own.mode(this)) ? 1 : 0, (d, i) -> {
+            .setSingleChoiceItems(items, Own.ONLY.equals(Own.mode(this)) ? 1 : Own.ALBUM.equals(Own.mode(this)) ? 2 : 0, (d, i) -> {
                 d.dismiss();
-                if (i == 2) { confirmClearOwn(); return; }
-                prefs.setOwnMode(i == 1 ? Own.ONLY : Own.MIX);
+                if (i == 3) { confirmClearOwn(); return; }
+                prefs.setOwnMode(i == 1 ? Own.ONLY : i == 2 ? Own.ALBUM : Own.MIX);
                 prefs.bumpOwnRev();
                 render();
             })
@@ -1943,9 +2002,8 @@ public class SettingsActivity extends Activity {
 
     /** The TV's own idle delay. Writing it needs WRITE_SETTINGS, which TVs rarely grant: then its own screen opens. */
     private void pickIdle() {
-        if (!Prefs.canWriteSettings(this)) {
-            toast("غيّرها من إعدادات التلفاز، أو بأمر من مساعدك");
-            openDreamSettings();
+        if (!Prefs.canWriteSettings(this)) {   // never the maker's settings: they have no screensaver timer
+            toast("غيّرها بأمر من مساعدك، إعدادات التلفاز ما فيها مؤقت لها");
             return;
         }
         String[] labels = new String[Prefs.IDLE_MINUTES.length];
@@ -1961,7 +2019,7 @@ public class SettingsActivity extends Activity {
                     Settings.System.putInt(getContentResolver(), Settings.System.SCREEN_OFF_TIMEOUT,
                         Integer.parseInt(Prefs.IDLE_MINUTES[i]) * 60000);
                 } catch (SecurityException e) {
-                    toast("غيّرها من إعدادات التلفاز، أو بأمر من مساعدك");
+                    toast("غيّرها بأمر من مساعدك، إعدادات التلفاز ما فيها مؤقت لها");
                 }
                 d.dismiss();
                 render();
@@ -1969,9 +2027,18 @@ public class SettingsActivity extends Activity {
             .show();
     }
 
+    /** the hub's line under «شاشة التوقف»: when it starts, or that the TV turned it off */
+    private String idleSummary() {
+        int k = IdleRule.kind(Prefs.idleMs(this));
+        if (k == IdleRule.UNKNOWN) return "يبدأ وقت ما يحدده التلفاز";
+        if (k == IdleRule.NEVER) return "لا تبدأ: التلفزيون أوقف شاشة التوقف";
+        return "تبدأ بعد " + idleLabel();
+    }
+
     private String idleLabel() {
         long ms = Prefs.idleMs(this);
         if (ms <= 0) return "يحدده التلفاز";
+        if (IdleRule.kind(ms) == IdleRule.NEVER) return "أبداً (التلفزيون أوقف شاشة التوقف)";   // 2147483647: never the raw number
         if (ms % 60000 != 0) return arabicNum((int) (ms / 1000)) + " ثانية";
         return minutesLabel((int) (ms / 60000));
     }
@@ -1989,14 +2056,6 @@ public class SettingsActivity extends Activity {
             final String msg = Updater.check(getApplicationContext(), true);
             runOnUiThread(() -> { toast(msg); if (!isFinishing()) render(); });
         }).start();
-    }
-
-    private void openDreamSettings() {
-        try {
-            startActivity(new Intent(Settings.ACTION_DREAM_SETTINGS));
-        } catch (ActivityNotFoundException e) {
-            startActivity(new Intent(Settings.ACTION_SETTINGS));
-        }
     }
 
     // ---------- labels ----------
@@ -2453,8 +2512,9 @@ public class SettingsActivity extends Activity {
         last.setOnFocusChangeListener((v, has) -> {
             if (was != null) was.onFocusChange(v, has);
             if (!has) return;
-            for (android.view.ViewParent p = list.getParent(); p != null; p = p.getParent())   // list sits in a frame in the scroll view
-                if (p instanceof ScrollView) { final ScrollView sv = (ScrollView) p; v.post(() -> sv.fullScroll(View.FOCUS_DOWN)); break; }
+            // 4.3.4: the note in view, the focus left where it is. fullScroll(FOCUS_DOWN) also moves the focus to the lowest row: since 4.3.3 put
+            // «النسخ التجريبية» under this row, a step down onto it jumped straight past it
+            v.post(() -> t.requestRectangleOnScreen(new android.graphics.Rect(0, 0, t.getWidth(), t.getHeight())));
         });
     }
 
@@ -2596,6 +2656,20 @@ public class SettingsActivity extends Activity {
                 try { then.got(result); } catch (Exception e) { toast("تعذرت قراءة النتائج"); }
             });
         }).start();
+    }
+
+    /** «النسخ التجريبية»: flips the channel; turning it off reads the normal release and, when the TV is ahead of it, says it will wait (never a downgrade) */
+    private void toggleBeta() {
+        final boolean wasOn = prefs.betaOn();
+        prefs.setUpdateChannel(wasOn ? "latest" : "beta");
+        render();
+        final android.content.Context app = getApplicationContext();
+        new Thread(new Runnable() { @Override public void run() {
+            String v = Updater.checkLatest(app);   // the newest version of the release the TV reads now
+            final int newest = Versions.buildOf(v);
+            if (wasOn && newest >= 0 && newest < BuildConfig.VERSION_CODE) runOnUiThread(new Runnable() { public void run() { toast(Updater.BACK_LINE); render(); } });
+            else if (wasOn) runOnUiThread(new Runnable() { public void run() { render(); } });
+        } }).start();
     }
 
     private void toast(String s) { Toast.makeText(this, conv(s), Toast.LENGTH_SHORT).show(); }

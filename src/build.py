@@ -30,7 +30,7 @@ FONTS = {
 REPO = "https://raw.githubusercontent.com/Bugami/AB_myTV/master/"
 
 
-TAFSIR_MAX = 130   # characters kept of «التفسير الميسر»; the card shows at most three lines of it
+TAFSIR_MAX = 260   # characters kept of «التفسير الميسر» (Bugami/AB_myTV: 260, was 130; its cards show only verses whose tafsir is whole)
 
 
 def tafsir_for_screen(text):
@@ -267,6 +267,24 @@ def hadith_short():
             continue
         seen.add(key)
         out.append({"t": text, "s": h["source"], "i": i})
+    return out
+
+
+SHARH_MAX = 330   # characters of a hadith's explanation (HadeethEnc) the cards can hold
+
+
+def sharh_for_screen():
+    """Bugami/AB_myTV: assets/shared/sharh.json (sayings of the Prophet with their explanation, word for word from
+    HadeethEnc.com, which asks for credit: the source line says it). Only those whose explanation is whole within
+    SHARH_MAX are kept, so the screen never shows a cut explanation. No file, none: the cards show verses only."""
+    path = ROOT / "assets/shared/sharh.json"
+    if not path.is_file():
+        return []
+    out = []
+    for h in json.loads(path.read_text(encoding="utf-8")):
+        t, e = " ".join(h["text"].split()), " ".join(h["explanation"].split())
+        if t and e and len(e) <= SHARH_MAX:
+            out.append({"t": t, "s": f"{h['attribution']} · موسوعة الأحاديث النبوية", "e": e})
     return out
 
 
@@ -526,7 +544,7 @@ def fill(html, clubs, english_page):
     html = html.replace("__HADITH__", js_json(hadith_for_screen()))   # checked by CI
     html = html.replace("__ADHKAR__", js_json(adhkar_for_screen()))   # checked by CI
     # Bugami/AB_myTV: the short sayings (places in HADITH) and the dhikr; the English page keeps the original's cards
-    html = html.replace("__HADITH_SHORT__", "[]" if english_page else js_json(hadith_short_index()))
+    html = html.replace("__SHARH__", "[]" if english_page else js_json(sharh_for_screen()))   # Bugami/AB_myTV
     html = html.replace("__DHIKR__", "[]" if english_page else (ROOT / "assets/shared/dhikr.json").read_text(encoding="utf-8").strip().replace("</", "<\\/"))
     html = html.replace("__WISDOM__", js_json(json.loads((ROOT / "assets/shared/wisdom.json").read_text(encoding="utf-8"))))
     return html

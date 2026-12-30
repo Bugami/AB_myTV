@@ -44,6 +44,12 @@ factory = [l for l in keep_off("com.tcl.smartalexa", "com.tcl.airplay2", before=
 alarm = not by_design and real == ["!! protected but off: com.tcl.airplay2"] \
     and factory == ["!! protected but off: com.tcl.airplay2"]
 print("share: " + ("off-by-design keep packages not flagged, others still are" if alarm else f"WRONG alarm {by_design} {real}"))
+# 4.3.2 (Nokia, TCL BeyondTV): an app already disabled in the backup taken before the setup is «already off before UrTV», never counted as turned off by the setup
+lst = share.packages(["- pkg off: com.a.one (tcl-safe)", "- pkg off: com.b.two (tcl-safe)", "- pkg off: com.c.three (tcl-safe)"], before={"com.b.two"})
+mine = [l for l in lst if l.startswith("  off:")]
+pre = [l for l in lst if "already off before" in l and l.startswith("  ")]
+print("share: " + ("an app off before the setup is not counted as turned off by it" if lst[0].startswith("tcl-safe: 2 off") and "1 were already off" in lst[0]
+      and mine == ["  off: com.a.one, com.c.three"] and pre == ["  already off before UrTV: com.b.two"] else f"WRONG ledger {lst}"))
 # Windows 11 says «10» in platform.release(): the build number decides
 wins = [(("Windows", "10.0.22631", "10"), "11"), (("Windows", "10.0.22000", "10"), "11"), (("Windows", "10.0.21996", "10"), "10"),
         (("Windows", "10.0.19045", "10"), "10"), (("MINGW64_NT-10.0-26100", "3.4.10", "3.4.10"), "11"),
@@ -68,6 +74,7 @@ run2 = Path(tempfile.mkdtemp())
 (run2 / "tv.txt").write_text("ro.product.model = Test TV\n", encoding="utf-8")
 share.RUN, share.OUT, share.QR = run2, run2 / "share.md", run2 / "share-qr.png"
 sent = []
+REAL_SEND = share.send
 share.send = lambda text: sent.append(text) or True
 share.qr = lambda link: False
 
@@ -203,8 +210,28 @@ fake = share.restrict("UrTV Player secret report, 2026-01-01\n\nTV: Test TV\n")
 player_ok = kept.startswith("UrTV Player problem report, ") and req.startswith("UrTV Player feature request, ") and not fake.startswith("UrTV Player secret")
 print("share: " + ("the allowlist keeps «UrTV Player problem report, …» and «UrTV Player feature request, …» as first lines and drops a kind that is not listed" if player_ok else "WRONG: the Player's first lines"))
 page = (Path(here).parent / "docs/share/index.html").read_text(encoding="utf-8")
-page_ok = ("function isRequest(t) { return /^UrTV Player feature request, /.test(t); }" in page and "اكتب طلبك أولاً" in page and "وش تبي نضيف أو نغيّر؟" in page and "MIN_WORDS = 5" in page)
+page_ok = "UrTV (Player feature request|idea)" in page and "وش تتمنى؟" in page and "LEAST=5" in page
 print("share: " + ("the page asks for a request in the person's own words (the Player sends none), with the same required minimum as a problem" if page_ok else "WRONG: the page's request wording"))
-_extra = not (not net_leaks and own and allowed and send_ok and free_ok and ip_ok and wifi_ok and ask_ok and player_ok and page_ok)
+# ---- 4.4 the sending: our own service, a number made from the text, never longer than it takes, «sent» only when it says 204
+import http.server, json as _json, threading
+_got, _code = [], [204]
+class _H(http.server.BaseHTTPRequestHandler):
+    def do_POST(self):
+        _got.append((self.path, dict(self.headers), self.rfile.read(int(self.headers["Content-Length"])))); self.send_response(_code[0]); self.end_headers()
+    def log_message(self, *a): pass
+_srv = http.server.HTTPServer(("127.0.0.1", 0), _H); threading.Thread(target=_srv.serve_forever, daemon=True).start()
+_src = Path(share.__file__).read_text(encoding="utf-8")
+_ours = "google.com/forms" not in _src and "FORM_ID" not in _src and share.SERVICE == "https://c.urtv.tv/s" and f"'{share.SERVICE}'" in page
+share.SERVICE = f"http://127.0.0.1:{_srv.server_port}/s"
+_text = "UrTV problem report, 2026-01-01, UrTV abc\n\nFrom the owner:\nالأذان ما اشتغل\n"
+with contextlib.redirect_stdout(io.StringIO()):
+    _a = REAL_SEND(_text), REAL_SEND(_text); _code[0] = 429; _b = REAL_SEND(_text); _code[0] = 200; _b = _b or REAL_SEND(_text); _srv.shutdown(); _srv.server_close(); _b = _b or REAL_SEND(_text)
+_j = [_json.loads(x[2]) for x in _got]
+_long = share.fit("UrTV problem report, x\nTV: Test TV\n\nNotes from the agent:\n" + "ن" * 15000 + "\n\nFrom the owner:\nكلامي كامل\n")
+_long2 = share.fit("UrTV problem report, x\n" + "- ok: line 😀\n" * 3000)
+sent_ok = (_ours and _a == (True, True) and not _b and _j[0] == _j[1] and _j[0]["t"] == _text and _j[0]["v"] == 1 and len(_j[0]["id"]) == 8 and _j[0]["id"].isdigit() and _got[0][1]["Content-Type"] == "application/json"
+           and share.units(_long) <= 12000 and _long.startswith("UrTV problem report, x\nTV: Test TV\n") and _long.endswith("\nFrom the owner:\nكلامي كامل\n") and share.units(_long2) <= 12000 and share.fit(_text) == _text)
+print("share: " + ("the report goes to our own service as JSON, the same text is the same number, only a 204 is «sent», a long one loses the notes first" if sent_ok else f"WRONG sending {_ours} {_a} {_b} {len(_j)} {share.units(_long)} {share.units(_long2)}"))
+_extra = not (sent_ok and not net_leaks and own and allowed and send_ok and free_ok and ip_ok and wifi_ok and ask_ok and player_ok and page_ok)
 if _extra: sys.exit(1)
 sys.exit(1 if leaks or not counts or not alarm or not ok or bad_win or not versions_ok else 0)

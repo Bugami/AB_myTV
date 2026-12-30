@@ -41,7 +41,7 @@ check("Thmanyah is in place for the build (CI: the private urtv-fonts checkout; 
 before = {n: (ROOT / "dist" / n).read_bytes() for n in ("tv.html", "tv-en.html") if (ROOT / "dist" / n).is_file()}
 r = subprocess.run([sys.executable, "src/build.py"], cwd=ROOT, capture_output=True, text=True)
 check("src/build.py runs", r.returncode == 0, r.stderr[-400:])
-for page, limit in (("urtv.html", 4_000_000), ("tv.html", 760_000), ("tv-en.html", 760_000)):   # Bugami/AB_myTV: 760 KB with the dhikr, the short sayings and the verse-and-hadith cards   # 740 KB with the football home and «المباريات» (docs/PROPOSALS-NOV2.md §1, about 42 KB), the reminder card and photo packs (about 7 KB) and the markets link; about 10 KB left. tv.html: about 1000 verses and hadith (650 KB until the Gulf prayer methods and the checked Aladhan answer added 4 KB; 680 KB from the one release of 26 Oct: next-prayer card, crests, city line, adhan bar, then Wave 2 countries, Hijri offset and the 24-hour clock add about 11 KB)
+for page, limit in (("urtv.html", 4_000_000), ("tv.html", 950_000), ("tv-en.html", 950_000)):   # Bugami/AB_myTV: 950 KB with the dhikr and «التفسير الميسر» of up to 260 characters for every verse (about 180 KB). 4.3.5: 748 KB (+1.7 KB: the hidden gate that stops the page's work behind another app, and the ES2017 rewrite for WebView 66). 4.3.1: 746 KB (tournaments + the album card options, own-photos album mode and clearer text landed together). Was: 742 KB (+2 KB for the big tournaments: the 36 h file, their rows after the leagues' on the cards, at most 3). Before: 740 KB with the football home and «المباريات» (docs/PROPOSALS-NOV2.md §1, about 42 KB), the reminder card and photo packs (about 7 KB) and the markets link; about 10 KB left. tv.html: about 1000 verses and hadith (650 KB until the Gulf prayer methods and the checked Aladhan answer added 4 KB; 680 KB from the one release of 26 Oct: next-prayer card, crests, city line, adhan bar, then Wave 2 countries, Hijri offset and the 24-hour clock add about 11 KB)
     html = (ROOT / "dist" / page).read_text(encoding="utf-8")
     left = sorted(set(re.findall(r"__[A-Z][A-Z_]+__", html)))
     check(f"{page}: every build token replaced", not left, left)
@@ -132,14 +132,17 @@ def too_new_js(html):
                     i += 1
                 elif c == "?" and s.startswith("?.", i) and not s[i + 2:i + 3].isdigit():
                     found.append((line_of(base + i), "?."))
-                elif c == "." and re.match(r"\.(flat|flatMap)\(", s[i:i + 9]):
-                    found.append((line_of(base + i), ".flat("))
+                elif c == "." and re.match(r"\.(flat|flatMap|matchAll|allSettled|replaceAll)\(", s[i:i + 14]):
+                    found.append((line_of(base + i), re.match(r"\.\w+\(", s[i:i + 14]).group(0)))
                 if not c.isspace():
                     last = c
                 i += 1
+    # Object.fromEntries is Chrome 73: WebView 66-72 and Tizen stop the whole script at the first call (rows 140, 644, 707, 711, 762...): allowed only with the page's polyfill
+    if re.search(r"Object\.fromEntries\(", html) and "if (!Object.fromEntries) Object.fromEntries = " not in html:
+        found.append((html.count("\n", 0, html.index("Object.fromEntries(")) + 1, "Object.fromEntries( without its polyfill"))
     return found
 too_new = too_new_js((ROOT / "src/template.html").read_text(encoding="utf-8"))
-check("src/template.html: no ?. or ?? or .flat() in the page's code (they stop the page on a WebView older than 80)", not too_new, too_new)
+check("src/template.html: no ?. or ?? or .flat() or .matchAll()/.allSettled()/.replaceAll() in the page's code, Object.fromEntries only with its polyfill (they stop the page on a WebView older than 80, 73 for the last)", not too_new, too_new)
 
 # ---- data files
 for f in tracked("*.json"):

@@ -22,6 +22,8 @@ final class FootballFocus {
         int headerBottom();
         /** Bugami/AB_myTV: the bottom of the buttons' row alone, in px from the top: the weather and the prayers start under it, beside the clock */
         int pillsBottom();
+        /** Bugami/AB_myTV: the clock's digits and its «ص/م» on the screen, {left, top, right, bottom} in px; null when not laid out */
+        int[] clockBox();
         /** the home is in its light look now */
         boolean light();
         void focus(View target, String which, boolean has);
@@ -92,6 +94,10 @@ final class FootballFocus {
         int h = activity.getResources().getDisplayMetrics().heightPixels;
         js("typeof fbTop==='function'?fbTop(" + Math.round(host.headerBottom() * 1080f / Math.max(1, h)) + "):''", null);
         js("typeof fbPills==='function'?fbPills(" + Math.round(host.pillsBottom() * 1080f / Math.max(1, h)) + "):''", null);   // Bugami/AB_myTV
+        int[] cb = host.clockBox();   // Bugami/AB_myTV: the short weather goes beside the clock
+        int w = activity.getResources().getDisplayMetrics().widthPixels;
+        if (cb != null) js("typeof fbClockAt==='function'?fbClockAt(" + Math.round(cb[0] * 1920f / Math.max(1, w)) + "," + Math.round(cb[1] * 1080f / Math.max(1, h))
+                + "," + Math.round(cb[2] * 1920f / Math.max(1, w)) + "," + Math.round(cb[3] * 1080f / Math.max(1, h)) + "):''", null);
         light(host.light());
         place();
     }

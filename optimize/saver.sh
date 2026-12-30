@@ -34,7 +34,12 @@
 #   optimize/saver.sh focusstyle frame             «شكل التركيز»: solid (the default), frame or glow
 #   optimize/saver.sh looksync off                 home: «توحيد المظهر», the upper buttons, the cards and the apps bar as one material: on (default) or off
 #   optimize/saver.sh surface tray 100 graphite    home, with looksync off: one surface (quick, cards or tray) on its own: its strength 30 to 100, its fill look, glass or graphite
-#   optimize/saver.sh albummode minute             «ألبوم صوري» (card album): a photo every 4 s (seconds, default) or one a minute (minute)
+#   optimize/saver.sh albummode ten                «ألبوم صوري» (card album): a photo every 4 s (seconds, default), every 10 s (ten) or one a minute (minute)
+#   optimize/saver.sh glow off|light|on            «توهّج لون التطبيق»: the coloured wash behind the focused app on the home: off (default) | light (a third of the strength) | on
+#   optimize/saver.sh cleartext on                 «نص أوضح»: the grey words and numbers on the home and the screensaver in the look's full text colour (white, or the dark ink on a light look): on | off (default off)
+#   optimize/saver.sh albumtitle off               «ألبوم صوري»: the title above the photo: on (default) or off
+#   optimize/saver.sh albumfit fill                «ألبوم صوري»: fit (the whole photo, default) or fill (the card is filled, the top third kept so faces stay in)
+#   optimize/saver.sh albumsize tall               «ألبوم صوري»: normal (default) or tall (about twice the height; the page steps it down where it does not fit)
 #   optimize/saver.sh albumdate off                «ألبوم صوري»: the day each photo was added, under it: on (default) or off
 #   optimize/saver.sh homeours off                 home screen, with homephotos own: «صورنا» among its photos: on (default) or off
 #   optimize/saver.sh homemine only                home screen: «صوري» with ours (mix), only them (only), none (off), or as the screensaver's (same, the default)
@@ -43,10 +48,10 @@
 #   optimize/saver.sh homelayout football         the home screen's layout («المظهر ← الواجهة»): classic (default) or football (weather, prayers, today's games)
 #   optimize/saver.sh adhanbar off                 the slim bar before the adhan (last 10 minutes, then until the iqama) on the screensaver and the home screen: on (default) or off
 #   optimize/saver.sh updatechannel next          TESTING ONLY (agents; no screen shows it): «تحديث تلفزيوني» reads the version and the APKs from the apk-next release instead
-#                                                  of apk-latest: next or latest (default). Same signature, newer-version and permission checks. Put it back to latest after
+#                                                  of apk-latest: next or latest (default). `beta` is the same as the row «النسخ التجريبية» (the apk-beta release). Same signature, newer-version and permission checks. Put it back to latest after
 #   optimize/saver.sh reciter-fav add sudais      the ★ of a reciter in «تلاوة وأذان ← القرّاء» (`remove` takes it off): favourites are listed first under «المفضلون»; ids are `optimize/music.sh reciters`'s
 #   optimize/saver.sh pagesdark off               «صفحات الأسهم والمباريات داكنة» (الشاشة الرئيسية): the home's markets and matches pages in the dark look (on, the default) or in the home's look (off)
-#   optimize/saver.sh favbar 7                    the favourites bar's size («التطبيقات والمفضلة ← تطبيقات في الشريط»): how many apps show whole at once, 5 (default) to 8, or all (every favourite, 8 in view and the rest scroll); 9 and 10 are taken as 8
+#   optimize/saver.sh favbar 7                    the favourites bar's size («التطبيقات والمفضلة ← تطبيقات في الشريط»): how many apps show whole at once, 5 (default) to 10, or all (every favourite, 8 in view and the rest scroll); 9 and 10 are taken as 8
 #   optimize/saver.sh yearstrip on                 the slim year strip under the screensaver's clock (365 dots in 7 rows, today lit, no words): on or off (default)
 #   optimize/saver.sh sunrise on                   the prayer panel counts to the sunrise after Fajr's iqama, and tells it for 30 minutes: on or off (default)
 #   optimize/saver.sh prayerbar on                 a thin bar under the prayer panel, how far it is from the last prayer to the next: on or off (default)
@@ -236,7 +241,12 @@ case "${1:-}" in
   focusstyle) set1 focusstyle "${2:?usage: optimize/saver.sh focusstyle solid|frame|glow}" ;;
   looksync) set1 looksync "${2:?usage: optimize/saver.sh looksync on|off}" ;;
   surface) set1 surface "${2:?usage: optimize/saver.sh surface quick|cards|tray 30..100 look|glass|graphite}:${3:?usage: optimize/saver.sh surface quick|cards|tray 30..100 look|glass|graphite}:${4:?usage: optimize/saver.sh surface quick|cards|tray 30..100 look|glass|graphite}" ;;
-  albummode) set1 albummode "${2:?usage: optimize/saver.sh albummode seconds|minute}" ;;
+  albummode) case "${2:-}" in seconds|ten|minute) set1 albummode "$2" ;; *) echo "usage: optimize/saver.sh albummode seconds|ten|minute"; exit 1 ;; esac ;;
+  glow) case "${2:-}" in off|light|on) set1 glow "$2" ;; *) echo "usage: optimize/saver.sh glow off|light|on"; exit 1 ;; esac ;;
+  cleartext) case "${2:-}" in on|off) set1 cleartext "$2" ;; *) echo "usage: optimize/saver.sh cleartext on|off"; exit 1 ;; esac ;;
+  albumtitle) case "${2:-}" in on|off) set1 albumtitle "$2" ;; *) echo "usage: optimize/saver.sh albumtitle on|off"; exit 1 ;; esac ;;
+  albumfit) case "${2:-}" in fit|fill) set1 albumfit "$2" ;; *) echo "usage: optimize/saver.sh albumfit fit|fill"; exit 1 ;; esac ;;
+  albumsize) case "${2:-}" in normal|tall) set1 albumsize "$2" ;; *) echo "usage: optimize/saver.sh albumsize normal|tall"; exit 1 ;; esac ;;
   albumdate) set1 albumdate "${2:?usage: optimize/saver.sh albumdate on|off}" ;;
   homeours) set1 homeours "${2:?usage: optimize/saver.sh homeours on|off}" ;;
   homemine) set1 homemine "${2:?usage: optimize/saver.sh homemine same|mix|only|off}" ;;
@@ -244,7 +254,7 @@ case "${1:-}" in
   look) set1 look "${2:?usage: optimize/saver.sh look glass|graphite|navy|clean|sand}" ;;
   homelayout) set1 homelayout "${2:?usage: optimize/saver.sh homelayout classic|football}" ;;
   adhanbar) set1 adhanbar "${2:?usage: optimize/saver.sh adhanbar on|off}" ;;
-  updatechannel) set1 updatechannel "${2:?usage: optimize/saver.sh updatechannel next|latest   (testing only)}" ;;
+  updatechannel) ch="${2:?usage: optimize/saver.sh updatechannel beta|latest|next   (stable is another word for latest; next is testing only)}"; [ "$ch" != stable ] || ch=latest; set1 updatechannel "$ch" ;;
   reciter-fav)
     op="${2:?usage: optimize/saver.sh reciter-fav add|remove <reciter id>}"; id="${3:?usage: optimize/saver.sh reciter-fav add|remove <reciter id>}"
     case "$op" in add|remove) ;; *) echo "usage: optimize/saver.sh reciter-fav add|remove <reciter id>" >&2; exit 2 ;; esac
@@ -252,7 +262,7 @@ case "${1:-}" in
     out=$("$PY" -I optimize/tv.py "am broadcast -n sa.urtv.home/.tilawah.MusicReceiver -a sa.urtv.home.RECITER_FAV --es op $op --es id $id" | tr -d '\r') || out=""
     case "$out" in *'data="saved'*) echo "reciter-fav $op $id: saved" ;; *error:*) echo "!! $(printf '%s\n' "$out" | sed -n 's/.*data="\(error:[^"]*\)".*/\1/p' | head -1)"; exit 1 ;; *) echo "!! the home app did not answer (is it installed and up to date?)"; exit 1 ;; esac ;;
   pagesdark) set1 pagesdark "${2:?usage: optimize/saver.sh pagesdark on|off}" ;;
-  favbar)    set1 favbar "${2:?usage: optimize/saver.sh favbar 5|6|7|8|all}" ;;
+  favbar)    set1 favbar "${2:?usage: optimize/saver.sh favbar 5|6|7|8|9|10|all}" ;;
   yearstrip)set1 yearstrip "${2:?usage: optimize/saver.sh yearstrip on|off}" ;;
   sunrise)  set1 sunrise "${2:?usage: optimize/saver.sh sunrise on|off}" ;;
   prayerbar)set1 prayerbar "${2:?usage: optimize/saver.sh prayerbar on|off}" ;;

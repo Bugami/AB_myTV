@@ -67,9 +67,10 @@ public class ConfigProvider extends ContentProvider {
         }
         if (isOwn(uri)) {
             MatrixCursor o = new MatrixCursor(new String[] {"n", "mode", "rev", "dates", "home"});
-            StringBuilder dates = new StringBuilder();   // «ألبوم صوري»: the day each photo was added, comma separated, in the list's order
-            for (int k = 1; k <= Own.count(getContext()); k++) dates.append(k > 1 ? "," : "").append(Own.date(getContext(), k));
-            o.addRow(new Object[] {Own.count(getContext()), Own.mode(getContext()), p.ownRev(), dates.toString(), p.homeMineEffective()});   // «home»: what the HOME does with «صوري» (its own choice, else the mode above)
+            StringBuilder dates = new StringBuilder();   // «ألبوم صوري»: the day each photo was added, comma separated, in the list's order; read (a stat of each file) only when the query asks for it
+            int count = Own.count(getContext());
+            if (projection == null || java.util.Arrays.asList(projection).contains("dates")) for (int k = 1; k <= count; k++) dates.append(k > 1 ? "," : "").append(Own.date(getContext(), k));
+            o.addRow(new Object[] {count, Own.mode(getContext()), p.ownRev(), dates.toString(), p.homeMineEffective()});   // «home»: what the HOME does with «صوري» (its own choice, else the mode above)
             return o;
         }
         if (isTasks(uri)) {
@@ -84,8 +85,8 @@ public class ConfigProvider extends ContentProvider {
         }
         // home_panel: the first card alone (what an older launcher reads); home_panels: all of them, "a,b,c" or "none"
         List<String> cards = p.homePanels();
-        MatrixCursor c = new MatrixCursor(new String[] {"fragment", "home_panel", "greeting", "home_panels", "adhan_bar", "listen_pill", "update_channel", "appearance", "update_bell", "watch_next", "look", "home_layout", "fav_bar", "pages_dark", "pills_hidden", "look_tweaks", "match_app", "page_zone"});
-        c.addRow(new Object[] {p.fragment(), cards.isEmpty() ? "none" : cards.get(0), p.greeting() ? "1" : "0", p.homePanel(), p.adhanBar() ? "1" : "0", p.listenPill() ? "1" : "0", p.updateChannel(), p.appearance(), p.updateBell() ? "1" : "0", p.watchNext() ? "1" : "0", p.look(), p.homeLayout(), p.favBar(), p.pagesDark() ? "1" : "0", p.pillsHidden(), p.tweaks(), p.matchApp(), p.pageZone()});
+        MatrixCursor c = new MatrixCursor(new String[] {"fragment", "home_panel", "greeting", "home_panels", "adhan_bar", "listen_pill", "update_channel", "appearance", "update_bell", "watch_next", "look", "home_layout", "fav_bar", "pages_dark", "pills_hidden", "look_tweaks", "match_app", "page_zone", "city_chosen"});
+        c.addRow(new Object[] {p.fragment(), cards.isEmpty() ? "none" : cards.get(0), p.greeting() ? "1" : "0", p.homePanel(), p.adhanBar() ? "1" : "0", p.listenPill() ? "1" : "0", p.updateChannel(), p.appearance(), p.updateBell() ? "1" : "0", p.watchNext() ? "1" : "0", p.look(), p.homeLayout(), p.favBar(), p.pagesDark() ? "1" : "0", p.pillsHidden(), p.tweaks(), p.matchApp(), p.pageZone(), p.cityChosen() ? "1" : "0"});
         return c;
     }
 
@@ -103,7 +104,7 @@ public class ConfigProvider extends ContentProvider {
         Bundle out = new Bundle();
         switch (method) {
             case "phone_photo_add": {   // 4.3: «صوري» from a paired phone (the launcher's /api/photo): a JPEG the phone re-encoded
-                byte[] jpeg = extras == null ? null : extras.getByteArray("jpeg");
+                byte[] jpeg = extras == null ? null : JpegMeta.strip(extras.getByteArray("jpeg"));
                 String why = jpeg == null || jpeg.length == 0 ? "no photo" : jpeg.length > Own.MAX_BYTES ? "too large"
                         : Own.cameraData(jpeg) ? "camera data" : Own.count(c) >= Own.max(c) ? "full" : null;
                 if (why == null) {

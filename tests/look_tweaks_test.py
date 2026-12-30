@@ -33,7 +33,7 @@ gs, prefs, rcv, prov, snap, main, paint = (read(HOME / "GlassStyle.java"), read(
 check("eight accents and three focus styles; nothing set means the look as it is (tinted() returns the look itself)",
       len(re.findall(r'\{"[a-z]+", "[^"]+", "#[0-9A-F]{6}"\}', gs.split("ACCENTS = {", 1)[1].split("};", 1)[0])) == 8 and 'FOCUS_STYLES = {"solid", "frame", "glow"}' in gs and "if (a == 0) return l;" in gs)
 check("Prefs: each setting has its default (none, 100, 0, solid, «توحيد المظهر» on) and the string is empty while nothing was touched; both apps' GlassStyle is told",
-      'if (a.isEmpty() && b == 100 && d == 0 && "solid".equals(f) && sync) return "";' in prefs and "GlassStyle.setTweaks(tweaks());" in prefs)
+      'if (a.isEmpty() && b == 100 && d == 0 && "solid".equals(f) && sync && !clear && "off".equals(glowMode())) return "";' in prefs and "GlassStyle.setTweaks(tweaks());" in prefs)
 check("an agent can set accent, baropacity, walldim and focusstyle, and `show` says them",
       all(w in rcv for w in ('getStringExtra("accent")', 'getStringExtra("baropacity")', 'getStringExtra("walldim")', 'getStringExtra("focusstyle")', '"\\naccent: "', '"\\nbaropacity: "', '"\\nwalldim: "', '"\\nfocusstyle: "')))
 check("the provider gives look_tweaks and the launcher reads it (an older screensaver says nothing: the look as it is)",
@@ -42,5 +42,5 @@ check("the home: the tray thins by the percent, the wallpaper dims by its own vi
 check("the focus keeps its fill (the words' contrast) and only its line changes", '"frame".equals(style)' in paint and '"glow".equals(style)' in paint and "GradientDrawable d = fill(c, fill, radiusDp, 0);" in paint)
 page = read(ROOT / "src/template.html")
 check("the page: «تعتيم الخلفية» is a CSS variable at 0 by default, so the photo's own dimming is exactly what it was",
-      "opacity:calc(1 - (1 - var(--dim,.05)) * (1 - var(--walldim,0)))" in page and "wallDim: Math.max(0, Math.min(90, parseInt(_Q.get('walldim'), 10) || 0))" in page and '(wallDim() > 0 ? "&walldim=" + wallDim() : "")' in prefs)
+      "opacity:calc(1 - (1 - var(--pdim,0)) * (1 - var(--walldim,0)))" in page and "wallDim: Math.max(0, Math.min(90, parseInt(_Q.get('walldim'), 10) || 0))" in page and '(wallDim() > 0 ? "&walldim=" + wallDim() : "")' in prefs)
 sys.exit(1 if failed else 0)

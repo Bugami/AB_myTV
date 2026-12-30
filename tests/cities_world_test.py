@@ -74,6 +74,8 @@ with tempfile.TemporaryDirectory() as temp:
 _merged = json.loads((ROOT / ".github/tools/cities-world/cities-merged.json").read_text(encoding="utf-8"))
 _bad = sorted({r["country"] for r in _merged if r["country"] in ("IL", "EH")})
 _app = "".join((ROOT / f).read_text(encoding="utf-8") for f in ("android/app/src/main/java/sa/urtv/screensaver/Cities.java", "docs/CITIES.md", "dist/tv.html", "src/template.html"))
+# Bugami/AB_myTV: «التفسير الميسر» names «بني إسرائيل», the Children of Israel of the Quran, under four verses: that is no country
+_app = re.sub("بن[يو] إسرائيل", "", _app) if "re" in globals() else _app.replace("بني إسرائيل", "").replace("بنو إسرائيل", "")
 check("no «إسرائيل» and no Western Sahara as a country, in the data, the app's list, the page or CITIES.md",
       not _bad and "إسرائيل" not in _app and "الصحراء الغربية" not in _app)
 

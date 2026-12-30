@@ -93,7 +93,7 @@ when it rejoined (`optimize/find-tv.sh`, then the same command), or the person c
 command anyway: it never asks twice, keeps the wizard on, and the TV may keep its own home, with UrTV on its «تلفزيونك» tile).
 
 So `install.sh launcher` now pauses once (`Home switch paused`, exit 5) and asks the person to forget the network and join it
-again; after «كمّل» it reads the owner again and switches in that order if the network moved, or as before if it did not.
+again; after «كمّل» it reads the owner again and switches in that order if the network moved. If it did not move (a person who forgot only the network in use), 4.3.8 asks again, up to 3 asks in all, and only then goes on as before (or at once with `URTV_WIFI_KEEP=1`).
 Read only, on any set: `optimize/venv/bin/python -I optimize/tv.py "dumpsys wifi" | grep -o 'cname=[^ ]*' | sort | uniq -c`
 says who owns the saved networks (no names are printed).
 
@@ -163,7 +163,7 @@ once, or the person in the TV's accessibility settings.
 What is not known yet (needs the TV): whether a TCL lets the accessibility filter see 83 while `com.tcl.tv` / the HDMI input is in front
 (a key the system consumes before apps is never given to the filter: Android passes only keys meant for the user); whether the TV's
 settings opened over HDMI change that input's picture mode. A known intent for the TV's own picture / quick settings of the input in front
-is not in our lists (TCL's `com.tcl.settings.SHOW_WINDOW` service in notes/VERIFY-2026-10.md is known for «Audio Only» only, and is not used
+is not in our lists (TCL's `com.tcl.settings.SHOW_WINDOW` service in docs/dev/VERIFY-2026-10.md is known for «Audio Only» only, and is not used
 for anything else here): to look on the TV, `cmd package query-activities --brief -a android.intent.action.MAIN com.tcl.settings` and
 `dumpsys package com.tcl.settings | grep -iE 'picture|quick'`. A found action goes in front of `SettingsKey.TV_SETTINGS_ACTIONS` (one
 line) and in the manifest's `<queries>`.

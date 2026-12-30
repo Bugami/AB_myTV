@@ -135,7 +135,7 @@
 تحكم من الجوال	Phone control
 تشغيله وإيقافه وربط جوال، وفي الشاشة حالته الآن	Turn on/off and pair a phone; the screen shows its state
 ترتيب كل التطبيقات	Arrange all apps
-تحريكها وإخفاؤها على الشاشة الرئيسية، أو الرجوع للترتيب الأصلي	Move or hide them on the home screen, or restore the original order
+تحريكها وإخفاؤها وإرجاع المخفية، أو الرجوع للترتيب الأصلي	Move, hide or bring back hidden apps, or restore the original order
 تحديث التطبيقين: يعرض الإصدار ويتحقق من التحديث	Update both apps: shows the version and checks for updates
 مؤقت النوم والشبكة والصوت وإعدادات التلفزيون	Sleep timer, network, sound, and TV settings
 رمز QR يفتح صفحة الإرسال في جوالك	A QR code opens the report page on your phone
@@ -155,6 +155,12 @@
 التحديث التلقائي للصفحة	Auto-update the page
 يعمل · عند بدء الشاشة، كل ٦ ساعات	On · When the screensaver starts, every 6 hours
 تحديث صفحة شاشة التوقف	Update screensaver page
+النسخ التجريبية	Beta versions
+أرسل ملاحظة عن النسخة التجريبية	Send a note about the beta
+رمز QR يفتح صفحة الإرسال في جوالك، وتكتب ملاحظتك هناك	A QR code opens the send page on your phone, and you type your note there
+تعمل · تجيك التحديثات قبل الكل بعد ما نجربها. ممكن يكون فيها أخطاء بسيطة	On · you get updates before everyone, after we have tried them. They may have small bugs
+متوقفة · تجيك التحديثات قبل الكل بعد ما نجربها. ممكن يكون فيها أخطاء بسيطة	Off · you get updates before everyone, after we have tried them. They may have small bugs
+بترجع للنسخة العادية لما توصل لنفس الرقم أو أعلى	It goes back to the normal version once that reaches the same number or higher
 ينزّل أحدث صفحة للشاشة فقط · لتحديث التطبيقين: «تحديث تلفزيوني» في نفس القسم	Gets the latest page only · To update the apps: “Update Your TV” in this section
 البطاقة الأولى	First card
 البطاقة الثانية	Second card
@@ -220,6 +226,7 @@
 ثبّت الواجهة الرئيسية «تلفزيونك» أولاً	Install the “Your TV” home app first
 حدّث الواجهة الرئيسية «تلفزيونك» أو ثبّتها أولاً	Update or install the “Your TV” home app first
 تعديل التطبيقات	Edit apps
+التطبيقات المخفية	Hidden apps
 رجوع للترتيب الأصلي	Restore the original order
 حدّث التطبيقين «شاشة تلفزيونك» و«تلفزيونك»: واحد منهم أقدم من الثاني	Update both apps, “Your TV Screen” and “Your TV”: one is older than the other
 # ---- cards
@@ -248,7 +255,9 @@
 حذف كل صوري	Delete all my photos
 حذف كل صوري؟	Delete all my photos?
 حذف	Delete
-غيّرها من إعدادات التلفاز، أو بأمر من مساعدك	Change it in the TV’s settings, or ask your assistant
+غيّرها بأمر من مساعدك، إعدادات التلفاز ما فيها مؤقت لها	Ask your assistant to change it; the TV’s settings have no timer for it
+أبداً (التلفزيون أوقف شاشة التوقف)	Never (the TV turned the screensaver off)
+لا تبدأ: التلفزيون أوقف شاشة التوقف	Does not start: the TV turned the screensaver off
 يحدده التلفاز	Set by the TV
 %s ثانية	%s sec
 دقيقة واحدة	1 minute
@@ -511,10 +520,28 @@
 الشكل	Look
 الإضاءة	Lighting
 رجوع	Back
-صورة كل دقيقة في ألبوم صوري	My album: a photo a minute
-متوقف · تتبدل كل ٤ ثوانٍ	Off · changes every 4 seconds
 تاريخ الصورة في ألبوم صوري	Photo date in my album
-ظاهر · تحت الصورة	Shown · under the photo
+سرعة ألبوم صوري	Album speed
+كل دقيقة	Every minute
+كل ١٠ ثوانٍ	Every 10 seconds
+كل ٤ ثوانٍ	Every 4 seconds
+ظاهر تحت الصورة	Shown under the photo
+عنوان ألبوم صوري	Album title
+ظاهر فوق الصورة	Shown above the photo
+شكل صورة ألبوم صوري	Album photo shape
+تملأ البطاقة وأعلاها يبقى	Fills the card, the top stays
+كاملة بلا قص	Whole, not cropped
+حجم ألبوم صوري	Album size
+نص أوضح	Clearer text
+توهّج لون التطبيق	App colour glow
+مطفأ	Off
+خفيف	Light
+مفعّل الكلام الرمادي بلون النص الكامل	On: the grey words in the full text colour
+طويل بضعف الارتفاع	Tall, twice the height
+عادي	Normal
+للألبوم فقط	Album only
+للألبوم فقط، خارج دوران الصور	Album only, out of the photo rotation
+صوري للألبوم فقط في شاشة التوقف	My photos for the album only in the screensaver
 ألبوم صوري	My photo album
 صورك واحدة بعد الأخرى بتلاشٍ ناعم، وتاريخ الصورة تحتها	Your photos one after another with a soft fade, and the photo’s date under it
 يكمّل التحديث… ترجع الشاشة الرئيسية بعد لحظات	Updating… the home screen is back in a moment
@@ -769,11 +796,20 @@
 الروّاد	Pioneers
 %s مع مدينة سعودية	%s with Saudi city
 مدينة سعودية	Saudi city
+نوع اللعب	Play as
+فرق	Teams
+أفراد	Individuals
+العدد	How many
+%s خلّص أول: %s نقاط زيادة	%s finished first: %s extra points
+اتفقوا بصوت عالٍ، ثم علّموا كل لاعب: صحيحة، مكررة مع لاعب آخر، أو بدون	Agree aloud, then mark each player: right, the same as another player's, or none
 # ---- «خلية الحروف» and «خمّن الكلمة» (LetterHiveActivity, Word5Activity)
 أطفال	Kids
 وقت السؤال	Time per question
 زر الخيارات	Options button
 فرصة للفريق الآخر	Other team may steal
+من يختار الحرف	Who picks the letter
+من يجاوب صح يختار الحرف	The team that answers right picks
+بالتناوب	In turns
 من اليمين إلى اليسار	Side to side
 من الأعلى إلى الأسفل	Top to bottom
 اختاروا حرفًا ثم اضغطوا «اختيار»	Pick a letter, then press OK
@@ -788,6 +824,8 @@
 الحكم لكم: أي جواب صحيح يُحسب	You are the judge: any correct answer counts
 أمثلة: %s	Examples: %s
 اكشف الجواب	Show the answer
+حرف %s، من جاوب؟	Letter %s, who answered?
+ما أحد	Nobody
 خيارات	Options
 المحاولات	Tries
 الكلمة خمسة حروف	The word has five letters
@@ -836,3 +874,19 @@
 تخلّص من واجهة المصنع	Drop the factory home
 مفعّل واجهة المصنع معطّلة، وبضغطة ترجع	On, the factory interface is off; one press brings it back
 عطّل واجهة المصنع وخلّ UrTV هو الأساس، وبضغطة ترجع	Turn off the factory interface and make UrTV the base; one press brings it back
+اختر دورياتك	Choose your leagues
+ابحث عن دوري أو بطولة	Search a league or tournament
+البطولات الكبرى	Big tournaments
+كل البطولات الكبرى	All the big tournaments
+اخترت %s من %s	Chosen %s of %s
+أوروبا	Europe
+آسيا وأفريقيا	Asia and Africa
+العالم	World
+إعداد تلفزيوني	Your TV setup
+شغّل الإعداد من جديد، أو تراجع عن تغييراته	Run the setup again, or undo its changes
+تغيير المدينة	Change city
+قبل ما تحذف التطبيق…	Before you delete the app…
+واجهة المصنع معطّلة الحين: ارجعها قبل ما تحذف UrTV	The factory interface is off now: turn it back on before deleting UrTV
+اقرأ هذا قبل ما تحذف UrTV من التلفزيون	Read this before you delete UrTV from the TV
+واجهة المصنع معطّلة الحين، وUrTV هو الشاشة الرئيسية. إذا حذفت UrTV وهي معطّلة يبقى التلفزيون بلا شاشة رئيسية، وتطلع شاشة سوداء. اضغط «رجّع واجهة المصنع» أولاً، ثم احذف.	The factory interface is off now and UrTV is the home screen. If you delete UrTV while it is off, the TV is left with no home screen and shows a black screen. Press «Bring back the factory interface» first, then delete.
+إذا شغّلت «تخلّص من واجهة المصنع» ثم حذفت UrTV، يبقى التلفزيون بلا شاشة رئيسية وتطلع شاشة سوداء. لا تحذفه قبل «رجّع واجهة المصنع» من هنا، أو «إعداد تلفزيوني» ثم «تراجع».	If you turned on «Get rid of the factory interface» and then delete UrTV, the TV is left with no home screen and shows a black screen. Do not delete it before «Bring back the factory interface», from here, or «TV setup» then «Undo».

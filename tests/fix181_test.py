@@ -68,9 +68,9 @@ rcv = text(ROOT / "android/app/src/main/java/sa/urtv/screensaver/SaverReceiver.j
 prov = text(ROOT / "android/app/src/main/java/sa/urtv/screensaver/ConfigProvider.java")
 snap = text(HOME / "ConfigSnapshot.java")
 # Bugami/AB_myTV: seven smaller tiles by default
-check("bar size: 7 (default, Bugami/AB_myTV) from 5 to 8 or all (9 and 10 are taken as 8: ten tiles across were too small, step 28); a bad value keeps 7; the command checks the word before anything is set, and `show` says it", 'FAV_BARS = {"5", "6", "7", "8", "all"}' in prefs and 'return "9".equals(v) || "10".equals(v) ? "8" : v;' in prefs and 'sp.getString("favBar", "7")' in prefs
+check("bar size: 7 (default, Bugami/AB_myTV) from 5 to 10 or all (4.3.1: 9 and 10 show whole again); a bad value keeps 7; the command checks the word before anything is set, and `show` says it", 'FAV_BARS = {"5", "6", "7", "8", "9", "10", "all"}' in prefs and 'static String favBarFix(String v) { return v; }' in prefs and 'sp.getString("favBar", "7")' in prefs
       and 'error: favbar is one of' in rcv and "if (favBar != null) p.setFavBar(favBar);" in rcv and '"\\nfavbar: " + p.favBar()' in rcv)
-check("bar size: the provider gives the home fav_bar, the home reads it (5 for an older screensaver) and the phone API sets and states it", '"home_layout", "fav_bar", "pages_dark", "pills_hidden", "look_tweaks", "match_app", "page_zone"}' in prov and 'out.putString("fav_bar", p.favBar())' in prov
+check("bar size: the provider gives the home fav_bar, the home reads it (5 for an older screensaver) and the phone API sets and states it", '"home_layout", "fav_bar", "pages_dark", "pills_hidden", "look_tweaks", "match_app", "page_zone", "city_chosen"}' in prov and 'out.putString("fav_bar", p.favBar())' in prov
       and 'cur.getColumnIndex("fav_bar")' in snap and 'case "fav_bar":' in text(HOME / "phone/Schema.java") and 'm.put("fav_bar"' in text(HOME / "phone/PhoneActions.java"))
 mn = text(HOME / "MainActivity.java")
 check("bar size: every favourite's cell is as wide as FavBar.tileW(h, shown) says (the tray keeps its box, the insets and the gap), the watch-next rows share the tray's cells, a changed setting resizes the cells", "FavBar.tileW(getResources().getDisplayMetrics().heightPixels, FavBar.shown(barSetting, favs), i)" in mn

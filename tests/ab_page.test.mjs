@@ -43,8 +43,9 @@ for (const [w, h] of [[1920, 1080], [960, 540]]) {
     return { ab: document.documentElement.classList.contains('ab'), day: t('dday'), hijri: t('hijri'), greg: t('greg'),
       sizes: [fs('dday'), fs('hijri'), fs('greg')], icon: !!document.querySelector('#wx-icon svg'), temp: t('wx-temp'),
       desc: vis('#wx-desc'), prayer: vis('.bottom .p-prayer'), dhikr: !!big && big.classList.contains('dhikr'),
-      dhikrText: big ? big.textContent.trim() : '', pair: document.querySelectorAll('.week li.quote.pair').length,
-      hd2: !!document.querySelector('.week li.hd2'), hadith: (document.querySelector('.week li.quote.hadith') || {}).textContent || '' };
+      dhikrText: big ? big.textContent.trim() : '', verse: document.querySelectorAll('.week li.quote.quran').length,
+      hadith: document.querySelectorAll('.week li.quote.hadith').length, hd2: (document.querySelector('.week li.hd2') || {}).textContent || '',
+      tafsir: (document.querySelector('.week li.tafsir') || {}).textContent || '' };
   });
   const at = ` (${w}x${h})`;
   check('#ab=1 marks the page' + at, r.ab, JSON.stringify(r));
@@ -54,7 +55,8 @@ for (const [w, h] of [[1920, 1080], [960, 540]]) {
   check('the weather: a picture and the temperature, the condition word hidden' + at, r.icon && /°$/.test(r.temp) && !r.desc, JSON.stringify(r));
   check('no next prayer at the bottom' + at, !r.prayer);
   check('a dhikr in the middle instead of the countdown' + at, r.dhikr && r.dhikrText.length > 5, r.dhikrText);
-  check('the verse card: a verse, «حديث اليوم», a hadith of the Prophet ﷺ' + at, r.pair === 2 && r.hd2 && r.hadith.startsWith('قال رسول الله'), JSON.stringify(r));
+  check('the verse card: one verse, no hadith with it, «التفسير الميسر» under it, whole (no «…»)' + at,
+    r.verse === 1 && r.hadith === 0 && r.hd2 === 'التفسير الميسر' && r.tafsir.length > 20 && !r.tafsir.endsWith('…'), JSON.stringify(r));
   check('no errors' + at, !errors.length, errors.join('; '));
   await ctx.close();
 }
@@ -62,37 +64,45 @@ for (const [w, h] of [[1920, 1080], [960, 540]]) {
 {
   const { p, ctx, errors } = await open('city=الرياض&slot=none&mkbar=off');
   const r = await p.evaluate(() => ({ ab: document.documentElement.classList.contains('ab'), day: document.getElementById('dday').textContent,
-    hijri: document.getElementById('hijri').textContent, dhikr: !!document.querySelector('.p-mid .big.dhikr'), pair: document.querySelectorAll('.week li.quote.pair').length }));
-  check('without #ab=1 the original page: no day line, the weekday in the Hijri date, no dhikr, no pair',
-    !r.ab && r.day === '' && r.hijri.startsWith('الجمعة') && !r.dhikr && r.pair === 0, JSON.stringify(r));
+    hijri: document.getElementById('hijri').textContent, dhikr: !!document.querySelector('.p-mid .big.dhikr'), extra: document.querySelectorAll('.week li.hd2, .week li.tafsir').length }));
+  check('without #ab=1 the original page: no day line, the weekday in the Hijri date, no dhikr, no tafsir',
+    !r.ab && r.day === '' && r.hijri.startsWith('الجمعة') && !r.dhikr && r.extra === 0, JSON.stringify(r));
   check('no errors (the original)', !errors.length, errors.join('; '));
   await ctx.close();
 }
 
 {
   const { p, ctx, errors } = await open('city=الرياض&widget=1&football=1&ab=1', { width: 1920, height: 832 });
-  const r = await p.evaluate(() => ({ h3: document.querySelector('#fb-mt h3').textContent.trim(), qs: document.querySelectorAll('#fb-mt-c .fq').length,
-    rows: document.querySelectorAll('#fb-mt-c .mrow, #fb-mt-c li').length, fpn: !!document.querySelector('.fpn') }));
-  check('the football home: «آية وحديث», a verse and a hadith side by side, no games, no countdown under the prayers',
-    r.h3 === 'آية وحديث' && r.qs === 2 && r.rows === 0 && !r.fpn, JSON.stringify(r));
-  const g = await p.evaluate(() => { fbTop(250); fbPills(156);
+  const r = await p.evaluate(() => ({ qs: document.querySelectorAll('#fb-mt-c .fq').length, verse: document.querySelectorAll('#fb-mt-c .qt').length,
+    w: [...document.querySelectorAll('#fb-mt-c .fqw')].map(e => e.textContent.trim()), rows: document.querySelectorAll('#fb-mt-c .mrow, #fb-mt-c li').length,
+    fpn: !!document.querySelector('.fpn'), wx: document.getElementById('fb-wx-c').textContent.trim(), icon: !!document.querySelector('#fb-wx-c svg') }));
+  check('the home: one verse and its tafsir side by side, no hadith with it, no games, no countdown under the prayers',
+    r.qs === 2 && r.verse === 1 && r.w.join('|') === 'قال الله تعالى|التفسير الميسر' && r.rows === 0 && !r.fpn, JSON.stringify(r));
+  check('the home: the weather short, a picture and the temperature only', r.icon && /^[٠-٩]+°$/.test(r.wx), JSON.stringify(r));
+  const g = await p.evaluate(() => { fbTop(250); fbPills(156); fbClockAt(1500, 80, 1820, 200);
     return fbRects().split(';').reduce((a, x) => { const [k, v] = x.split(':'); a[k] = v.split(',').map(Number); return a; }, {}); });
-  // in CSS px of a 1920-wide page: the weather and the prayers from y 200 (under the buttons, beside the clock), the verse and hadith
-  // across the screen under them, all of it above y 760 (the tray of seven tiles starts at 819, the app's name 56 above it)
-  check('the home: the weather and the prayers up at the end side, the verse and hadith wide under them, clear of the tray',
-    g.wx[1] === 200 && g.pr[1] === 200 && g.wx[0] + g.wx[2] <= g.pr[0] && g.pr[0] + g.pr[2] <= 1010
+  // in CSS px of a 1920-wide page: the weather on the clock's line just before it (the clock from x 1500, y 80 to 200); the prayers
+  // from y 200 at the end side; the verse wide under them, all of it above y 760 (the tray of seven tiles starts at 819)
+  check('the home: the weather beside the clock, the prayers up at the end side, the verse and its tafsir wide under them, clear of the tray',
+    Math.abs(g.wx[0] + g.wx[2] - 1472) <= 2 && Math.abs(g.wx[1] + g.wx[3] / 2 - 140) <= 2 && g.pr[0] === 120 && g.pr[1] === 200
       && g.mt[1] >= g.pr[1] + g.pr[3] + 16 && g.mt[2] >= 1600 && g.mt[1] + g.mt[3] <= 760, JSON.stringify(g));
-  // every short verse and saying the card can show: at most two lines (a long one a step smaller, fbFitQuotes), its column not overflowing
+  // every verse the home can show: on two lines at most, and its tafsir whole in its column (a step smaller if need be, fbFitQuotes)
   await p.evaluate(() => Promise.all([document.fonts.load('36px UthmanicHafs', VERSES[0].text), document.fonts.load('36px Thmanyah', 'قال')]));
   const fit = await p.evaluate(() => {
     const c = document.getElementById('fb-mt-c'), bad = [];
-    const one = (html, what) => { c.innerHTML = `<div class="fqs2">${html}</div>`; fbFitQuotes();
-      c.querySelectorAll('.fq').forEach(q => { const t = q.querySelector('.fqt'); if (t && (textLines(t) > 2 || q.scrollHeight > q.clientHeight + 1)) bad.push(what); }); };
-    VERSES_SHORT.forEach(v => one(`<div class="fq"><span class="fqw">قال الله تعالى</span><span class="fqt"><span class="orn">﴿</span><span class="qt">${v.text}</span><span class="orn">﴾</span></span><span class="fqs">${v.surah}</span></div><div class="fq"></div>`, v.surah + ' ' + v.ayah));
-    HADITH_SHORT.forEach(h => one(`<div class="fq"></div><div class="fq"><span class="fqw">قال رسول الله</span><span class="fqt">«${h.t}»</span><span class="fqs">${h.s}</span></div>`, h.s));
+    VERSES_TS.forEach(v => {
+      c.innerHTML = `<div class="fqs2"><div class="fq"><span class="fqw">قال الله تعالى</span><span class="fqt"><span class="orn">﴿</span><span class="qt">${v.text}</span><span class="orn">﴾</span></span><span class="fqs">${v.surah}</span></div>`
+        + `<div class="fq fqx"><span class="fqw">التفسير الميسر</span><span class="fqe">${v.tafsir}</span></div></div>`;
+      fbFitQuotes();
+      c.querySelectorAll('.fq').forEach(q => { const t = q.querySelector('.fqt'); if ((t && textLines(t) > 2) || q.scrollHeight > q.clientHeight + 1) bad.push(v.surah + ' ' + v.ayah); });
+    });
     fbRender();
-    return bad; });
-  check('every verse and saying whole inside the card, on two lines at most', !fit.length, fit.slice(0, 5).join(' | '));
+    return {bad, n: VERSES_TS.length}; });
+  check(`every verse the home shows (${fit.n}) on two lines at most, its tafsir whole in its column`, fit.n > 100 && !fit.bad.length, fit.bad.slice(0, 5).join(' | '));
+  const turns = await p.evaluate(() => { const before = [abHadithTurn(1), abHadithTurn(2)];
+    SHARH.push({t: 'قال رسول الله ﷺ: «مثال»', s: 'متفق عليه · موسوعة الأحاديث النبوية', e: 'شرح قصير.'});
+    const after = [abHadithTurn(1), abHadithTurn(2)]; SHARH.length = 0; return {before, after}; });
+  check('with no explained hadith, verses only; with them, a verse and then a hadith', JSON.stringify(turns) === '{"before":[false,false],"after":[true,false]}', JSON.stringify(turns));
   check('no errors (the football home)', !errors.length, errors.join('; '));
   await ctx.close();
 }

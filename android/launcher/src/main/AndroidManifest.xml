@@ -44,6 +44,7 @@
     <uses-permission android:name="android.permission.REQUEST_DELETE_PACKAGES" />
 
     <!-- the screensaver (same signing key) asks what is playing, for its «يُتلى الآن» card -->
+    <permission android:name="sa.urtv.permission.RESCUE" android:protectionLevel="signature" />
     <permission
         android:name="sa.urtv.home.READ_NOW_PLAYING"
         android:protectionLevel="signature" />
@@ -77,6 +78,8 @@
     <queries>
         <!-- 4.3 «شاهد المباراة»: UrTV Player (its certificate is checked before it is told a game) -->
         <package android:name="com.urtv.player" />
+        <!-- 4.3.7 «فحص تلفزيونك»: whether the diagnostic app is installed (the offer after an update is never made when it is) -->
+        <package android:name="sa.urtv.doctor" />
         <!-- «صفحته في المتجر» only when the Play Store is on the TV -->
         <package android:name="com.android.vending" />
         <!-- the Settings key's SystemUI handler: whether it resolves (SettingsKey.NOTIFICATION_PANEL_ACTION, a Haier MatrixTV has none) -->
@@ -157,6 +160,13 @@
         android:networkSecurityConfig="@xml/network_security_config"
         android:supportsRtl="true"
         android:theme="@style/Home">
+
+        <!-- 4.3.5 (R7): what the home opens instead of its screen after it died twice right after starting (CrashLoop): plain views, the TV's own home one press away -->
+        <activity
+            android:name=".SafeActivity"
+            android:exported="false"
+            android:excludeFromRecents="true"
+            android:screenOrientation="landscape" />
 
         <activity
             android:name=".MainActivity"
@@ -335,6 +345,13 @@
                 <category android:name="android.intent.category.DEFAULT" />
             </intent-filter>
         </activity>
+
+        <!-- 4.3.2 «ثبّت الجزء الثاني»: opened by the home itself when the screensaver app (the settings) is not installed (SaverInstallRule) -->
+        <activity
+            android:name=".InstallSaverActivity"
+            android:exported="false"
+            android:screenOrientation="landscape"
+            android:theme="@android:style/Theme.Material.NoActionBar" />
         <!-- 4.3 «تطبيقات مقترحة», opened from the screensaver's settings: each app from its own place, Android's install screen asks the owner -->
         <activity
             android:name=".SuggestedAppsActivity"
@@ -538,6 +555,13 @@
             android:authorities="sa.urtv.home.lang"
             android:exported="true"
             android:permission="sa.urtv.permission.READ_LANG" />
+
+        <!-- 4.3.3 «إنقاذ تلفزيونك» (android/rescue): what our setup turned off, package names only, to the rescue app signed with our key only -->
+        <provider
+            android:name=".setup.RescueLedger"
+            android:authorities="sa.urtv.home.rescue"
+            android:exported="true"
+            android:permission="sa.urtv.permission.RESCUE" />
 
         <!-- the glass backdrop for the screensaver app's settings: read only, signature permission -->
         <provider

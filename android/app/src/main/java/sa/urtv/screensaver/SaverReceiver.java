@@ -20,7 +20,7 @@ import java.util.Locale;
  *   am broadcast -n sa.urtv.screensaver/.SaverReceiver -a sa.urtv.screensaver.CITIES
  *   am broadcast -n sa.urtv.screensaver/.SaverReceiver -a sa.urtv.screensaver.SET
  *       [--es city 'الرس'] [--es lat 25.86 --es lon 43.49 --es tz Asia/Kuwait]   (tz is needed for a place that is not in the list) [--es teams '136013:Al-Hilal,150643:Al-Zulfi']
- *       [--es panel prayers] [--es panel2 hourly|none] [--es home_panel prayers,hourly,verse|none] [--es greeting on|off] [--es homephotos same|own] [--es homepacks id,id|none] [--es homeours on|off] [--es looksync on|off] [--es surface quick|cards|tray:30..100:look|glass|graphite] [--es accent amber|gold|green|teal|sky|violet|rose|coral|default] [--es baropacity 30..100] [--es walldim 0..90] [--es focusstyle solid|frame|glow] [--es albummode seconds|minute] [--es albumdate on|off] [--es pillshidden markets,matches,center|none] [--es listenpill on|off] [--es updatebell on|off] [--es watchnext on|off] [--es appearance dark|light|auto] [--es look glass|graphite|navy|clean] [--es homelayout classic|football] [--es favbar 5|6|7|8|all] [--es pagesdark on|off] [--es adhanbar on|off] [--es yearstrip on|off] [--es minrating 7]
+ *       [--es panel prayers] [--es panel2 hourly|none] [--es home_panel prayers,hourly,verse|none] [--es greeting on|off] [--es homephotos same|own] [--es homepacks id,id|none] [--es homeours on|off] [--es albummode seconds|ten|minute] [--es albumtitle on|off] [--es albumfit fit|fill] [--es albumsize normal|tall] [--es cleartext on|off] [--es looksync on|off] [--es surface quick|cards|tray:30..100:look|glass|graphite] [--es accent amber|gold|green|teal|sky|violet|rose|coral|default] [--es baropacity 30..100] [--es walldim 0..90] [--es focusstyle solid|frame|glow] [--es albummode seconds|minute] [--es albumdate on|off] [--es pillshidden markets,matches,center|none] [--es listenpill on|off] [--es updatebell on|off] [--es watchnext on|off] [--es appearance dark|light|auto] [--es look glass|graphite|navy|clean] [--es homelayout classic|football] [--es favbar 5|6|7|8|all] [--es pagesdark on|off] [--es adhanbar on|off] [--es yearstrip on|off] [--es minrating 7]
  *       [--es sunrise on|off] [--es prayerbar on|off] [--es wxmore on|off] [--es months default|levant] [--es verse day|3] [--es versekind both|verse|hadith] [--es seconds on|off] [--es backexit press|hold|three] [--es occasion on|off] [--es nightdim on|off] [--es taskspill on|off] [--es backsaver on|off] [--es genres Drama,Comedy] [--es langs English]
  *       [--es photos 30] [--es idle 10] [--es digits hindi|latin] [--es hijrioffset -2..2] [--es clock24 on|off] [--es ramtier low|mid|normal|auto] [--es lang ar|en]
  *       [--es cardstyle current|dark1|glass1|dark3|glass3] [--es national auto|off]
@@ -35,7 +35,7 @@ import java.util.Locale;
  *   am broadcast -n sa.urtv.screensaver/.SaverReceiver -a sa.urtv.screensaver.PHOTOS
  *       --es op list | add --ei size BYTES | add --ei size BYTES --es path /data/local/tmp/urtv-own/in.jpg | del --ei n 1 | clear | mode --es mode mix|only
  *
- * updatechannel = latest (the default) or next: where «تحديث تلفزيوني» (the TV's screen and the phone page) and the newest-version line read the
+ * updatechannel = latest (the default), beta («النسخ التجريبية») or next: where «تحديث تلفزيوني» (the TV's screen and the phone page) and the newest-version line read the
  * version and the APKs, the apk-latest or the apk-next release. For TESTING an update only, set by agents; no screen shows it, the settings export leaves
  * it out, and every signature, newer-version and permission check is the same.
  * leagues = whole leagues (Prefs.LEAGUES, up to Prefs.MAX_LEAGUES; the English or the Arabic name; "" = none): every game of every
@@ -50,7 +50,7 @@ import java.util.Locale;
  * watchnext = «أكمل المشاهدة» under the home screen's favourites (on, the default, or off); it needs the home app's TV listings permission.
  * updatebell = the «جرس التحديثات» on the home screen (on, the default, or off: only the bell goes; it shows only while the Play Store has updates waiting).
  * greeting = the greeting and the weather line above the home screen's clock (on, the default, or off: the plain good-morning).
- * favbar = how many favourites the home's tray shows whole at once: 5 (the default), 6, 7, 8, or all (every favourite, up to 8 in view; the rest scroll). 9 and 10 are taken as 8: ten tiles across were too small to read.
+ * favbar = how many favourites the home's tray shows whole at once: 5 (the default) to 10, or all (every favourite, up to 10, all whole: no scrolling). 4.3.1: 9 and 10 are whole sizes again (smaller tiles).
  * yearstrip = the slim year strip under the screensaver's clock (on, or off, the default).
  * sunrise, prayerbar, wxmore = on or off (the default): the sunrise after Fajr in the prayer panel, the bar under it, the humidity and wind.
  * months = default («أكتوبر») or levant («تشرين الأول»), the Gregorian month's names on both screens.
@@ -215,8 +215,8 @@ public class SaverReceiver extends BroadcastReceiver {
         if (adhanBar != null && !"on".equals(adhanBar) && !"off".equals(adhanBar))
             return "error: adhanbar is one of on off";
         String updateChannel = i.getStringExtra("updatechannel");
-        if (updateChannel != null && !"latest".equals(updateChannel) && !"next".equals(updateChannel))
-            return "error: updatechannel is one of latest next";
+        if (updateChannel != null && !"latest".equals(updateChannel) && !"next".equals(updateChannel) && !"beta".equals(updateChannel))
+            return "error: updatechannel is one of latest beta next";
         String prayerAdj = i.getStringExtra("prayeradj");
         if (prayerAdj != null && !"on".equals(prayerAdj) && !"off".equals(prayerAdj))
             return "error: prayeradj is one of on off";
@@ -276,7 +276,17 @@ public class SaverReceiver extends BroadcastReceiver {
         String homeMine = i.getStringExtra("homemine");   // «صوري» for the home alone: with ours (mix), only, none (off), or as the screensaver's (same, the default)
         if (homeMine != null && !"same".equals(homeMine) && !"mix".equals(homeMine) && !"only".equals(homeMine) && !"off".equals(homeMine)) return "error: homemine is one of same mix only off";
         String albumMode = i.getStringExtra("albummode");   // «ألبوم صوري»: a photo every few seconds (seconds, the default) or one a minute
-        if (albumMode != null && !"seconds".equals(albumMode) && !"minute".equals(albumMode)) return "error: albummode is one of seconds minute";
+        if (albumMode != null && !"seconds".equals(albumMode) && !"ten".equals(albumMode) && !"minute".equals(albumMode)) return "error: albummode is one of seconds ten minute";
+        String clearText = i.getStringExtra("cleartext");   // «نص أوضح»
+        if (clearText != null && !"on".equals(clearText) && !"off".equals(clearText)) return "error: cleartext is one of on off";
+        String glowMode = i.getStringExtra("glow");   // «توهّج لون التطبيق»
+        if (glowMode != null && !"off".equals(glowMode) && !"light".equals(glowMode) && !"on".equals(glowMode)) return "error: glow is one of off light on";
+        String albumTitle = i.getStringExtra("albumtitle");
+        if (albumTitle != null && !"on".equals(albumTitle) && !"off".equals(albumTitle)) return "error: albumtitle is one of on off";
+        String albumFit = i.getStringExtra("albumfit");
+        if (albumFit != null && !"fit".equals(albumFit) && !"fill".equals(albumFit)) return "error: albumfit is one of fit fill";
+        String albumSize = i.getStringExtra("albumsize");
+        if (albumSize != null && !"normal".equals(albumSize) && !"tall".equals(albumSize)) return "error: albumsize is one of normal tall";
         String albumDate = i.getStringExtra("albumdate");
         if (albumDate != null && !"on".equals(albumDate) && !"off".equals(albumDate)) return "error: albumdate is one of on off";
         String listenPill = i.getStringExtra("listenpill");
@@ -313,7 +323,7 @@ public class SaverReceiver extends BroadcastReceiver {
         if (homeLayout != null && !Arrays.asList(Prefs.HOME_LAYOUTS).contains(homeLayout))
             return "error: homelayout is one of " + Prefs.join(Arrays.asList(Prefs.HOME_LAYOUTS), " ");
         String favBar = i.getStringExtra("favbar");
-        if (favBar != null) favBar = Prefs.favBarFix(favBar);   // 9 and 10 (offered once) mean 8
+        if (favBar != null) favBar = Prefs.favBarFix(favBar);   // kept as is since 4.3.1: 9 and 10 are whole sizes again
         if (favBar != null && !Arrays.asList(Prefs.FAV_BARS).contains(favBar))
             return "error: favbar is one of " + Prefs.join(Arrays.asList(Prefs.FAV_BARS), " ");
         String rating = i.getStringExtra("minrating");
@@ -430,7 +440,12 @@ public class SaverReceiver extends BroadcastReceiver {
         if (homePacks != null) p.setHomePacksOn("none".equals(homePacks) ? new java.util.LinkedHashSet<String>() : PhotoPacks.parseOn(homePacks));
         if (homeOurs != null) p.setHomeOursOn("on".equals(homeOurs));
         if (homeMine != null) p.setHomeMine("same".equals(homeMine) ? null : homeMine);
-        if (albumMode != null) p.setAlbumMinute("minute".equals(albumMode));
+        if (albumMode != null) p.setAlbumMode(albumMode);
+        if (albumTitle != null) p.setAlbumTitle("on".equals(albumTitle));
+        if (clearText != null) p.setClearText("on".equals(clearText));
+        if (glowMode != null) p.setGlowMode(glowMode);
+        if (albumFit != null) p.setAlbumFit(albumFit);
+        if (albumSize != null) p.setAlbumSize(albumSize);
         if (albumDate != null) p.setAlbumDate("on".equals(albumDate));
         if (updateBell != null) p.setUpdateBell("on".equals(updateBell));
         if (watchNext != null) p.setWatchNext("on".equals(watchNext));
@@ -566,7 +581,7 @@ public class SaverReceiver extends BroadcastReceiver {
                 return "saved\n" + photoListing(c, p);
             case "mode": {
                 String m = i.getStringExtra("mode");
-                if (!Own.MIX.equals(m) && !Own.ONLY.equals(m)) return "error: mode is mix or only";
+                if (!Own.MIX.equals(m) && !Own.ONLY.equals(m) && !Own.ALBUM.equals(m)) return "error: mode is mix, only or album";
                 p.setOwnMode(m);
                 p.bumpOwnRev();
                 return "saved\n" + photoListing(c, p);
@@ -580,6 +595,7 @@ public class SaverReceiver extends BroadcastReceiver {
         int n = Own.count(c);
         StringBuilder b = new StringBuilder("photos: " + n + " of " + Own.max(c) + "\nmode: " + p.ownMode());
         if (n == 0) b.append(" (no photos: ours only)");
+        else if (Own.ALBUM.equals(Own.mode(c))) b.append(" (only the album card shows them)");
         else if (!Own.ONLY.equals(Own.mode(c))) b.append(" (they join ours)");
         else b.append(" (only theirs)");
         for (int k = 1; k <= n; k++) b.append('\n').append(k).append(". ").append(Own.describe(c, k));
@@ -611,7 +627,7 @@ public class SaverReceiver extends BroadcastReceiver {
         String latest = p.latestVersion();   // what Updater last saw on the release of the current channel
         int newest = Versions.buildOf(latest);
         return "version: " + Versions.displayEn(BuildConfig.MARKETING, BuildConfig.VERSION_CODE)
-            + (newest >= 0 ? " (newest: " + Versions.otherEn(BuildConfig.MARKETING, newest) + ("next".equals(p.updateChannel()) ? ", on the next channel" : "") + ")" : "")
+            + (newest >= 0 ? " (newest: " + Versions.otherEn(BuildConfig.MARKETING, newest) + ("next".equals(p.updateChannel()) ? ", on the next channel" : p.betaOn() ? ", on the beta channel" : "") + ")" : "")
             + "\ncity: " + city[0] + " (" + city[1] + ", " + city[2] + ")"
             + "\ntimezone: " + p.cityTz()
             + "\ncountry: " + p.cityCountry()
@@ -620,7 +636,7 @@ public class SaverReceiver extends BroadcastReceiver {
             + "\nhome_panel: " + p.homePanel()
             + "\ngreeting: " + (p.greeting() ? "on" : "off")
             + "\nlistenpill: " + (p.listenPill() ? "on" : "off")
-            + "\nhomephotos: " + (p.homePhotosSame() ? "same" : "own") + "\nhomepacks: " + (p.homePacksOn().isEmpty() ? "none" : PhotoPacks.joinOn(p.homePacksOn())) + "\nhomeours: " + (p.homeOursOn() ? "on" : "off") + "\nhomemine: " + (p.homeMine() == null ? "same" : p.homeMine()) + "\nalbummode: " + (p.albumMinute() ? "minute" : "seconds") + "\nalbumdate: " + (p.albumDate() ? "on" : "off")
+            + "\nhomephotos: " + (p.homePhotosSame() ? "same" : "own") + "\nhomepacks: " + (p.homePacksOn().isEmpty() ? "none" : PhotoPacks.joinOn(p.homePacksOn())) + "\nhomeours: " + (p.homeOursOn() ? "on" : "off") + "\nhomemine: " + (p.homeMine() == null ? "same" : p.homeMine()) + "\nalbummode: " + p.albumMode() + "\nalbumdate: " + (p.albumDate() ? "on" : "off") + "\nalbumtitle: " + (p.albumTitle() ? "on" : "off") + "\nalbumfit: " + p.albumFit() + "\nalbumsize: " + p.albumSize() + "\ncleartext: " + (p.clearText() ? "on" : "off") + "\nglow: " + p.glowMode()
             + "\npillshidden: " + (p.pillsHidden().isEmpty() ? "none" : p.pillsHidden()) + "\nmatchapp: " + p.matchApp()
             + "\nupdatebell: " + (p.updateBell() ? "on" : "off")
             + "\nwatchnext: " + (p.watchNext() ? "on" : "off")

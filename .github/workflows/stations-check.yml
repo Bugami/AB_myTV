@@ -23,14 +23,16 @@ concurrency:
 
 jobs:
   stations:
-    if: github.repository == 'tshi-dev/UrTV'   # Bugami/AB_myTV: the original's data jobs, skipped in this copy
-    runs-on: ubuntu-latest
+    if: github.repository == 'tshi-dev/UrTV'   # Bugami/AB_myTV: the original's data jobs run only there
+    runs-on: ubuntu-24.04
     timeout-minutes: 20
     env:
       CANDIDATES: >-
         https://stream.radiojar.com/0tpy1h0kxtzuv
         https://cdn.mp3quran.net/audio/badr-turki/r1/001.mp3
         https://cdn.mp3quran.net/audio/muhammad-ayyub/r1/001.mp3
+        https://radio.xecod.com/station/quran-cairo
+        https://radio.xecod.com/listen/quran-cairo
     steps:
       - uses: actions/checkout@v4
       - run: python3 -u .github/tools/find_streams.py || true   # a report of candidates (radio-browser, mp3quran), nothing changed

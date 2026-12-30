@@ -11,7 +11,6 @@ on:
 
 jobs:
   checks:
-    # ubuntu-latest is 26.04 now, where Playwright 1.56 has no Chromium build
     runs-on: ubuntu-24.04
     steps:
       - uses: actions/checkout@v4
@@ -35,5 +34,7 @@ jobs:
         with:
           python-version: '3.12'
       - run: pip install fonttools brotli pillow -r .github/tools/cities-world/requirements.txt
-      - run: npm install --no-save playwright@1.56.1 && npx playwright install --with-deps chromium
+      - run: npm install --no-save playwright@1.56.1 acorn@8.14.0 && npx playwright install --with-deps chromium
       - run: tests/run.sh
+        env:
+          URTV_BASE_REF: origin/master   # a release branch of master (4.3.x): the large clock is compared with master's page, not with next's (4.4's)

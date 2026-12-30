@@ -21,10 +21,10 @@ Thank you. Small, safe changes are the best ones: a fix, a test, a clearer line 
 - No personal data anywhere (code, docs, tests, reports): no IP address, serial, Wi-Fi name, user name or file path.
   Tests use obvious placeholders (`2001:db8::`, `192.0.2.x`, `Example Name`).
 - Defaults stay as they are unless it is a bug. Nothing that can break a setup in progress or a TV already set up.
-- A problem with someone's TV is reported through the form, not as an issue: see [SECURITY.md](SECURITY.md).
+- A problem with someone's TV is reported with `optimize/share.sh`, not as an issue: see [SECURITY.md](SECURITY.md).
 
 ## Arabic text
 
 The screens and docs are in plain Saudi-leaning Arabic, short and warm, the way [docs/FEATURES.md](docs/FEATURES.md) is written:
 what it is, where to change it, what to tell the agent. Keep the same voice. Religious texts (verses, hadith, adhkar) are never
-typed by hand; they come from the checked sources described in [notes/CONTENT-REVIEW.md](notes/CONTENT-REVIEW.md).
+typed by hand; they come from the checked sources described in [docs/dev/CONTENT-REVIEW.md](docs/dev/CONTENT-REVIEW.md).

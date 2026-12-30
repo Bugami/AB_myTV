@@ -45,7 +45,7 @@ check("dockCell keeps FavBar.GAP in two halves (24 px)", "p.setMarginStart(i == 
       and "p.setMarginEnd(i == n - 1 ? 0 : bar(FavBar.GAP) - bar(FavBar.GAP) / 2);" in main)
 cc = text(HOME / "ControlCenter.java")
 check("Control Center: the side panel inside the 5 % safe area (x from 96, y 54 to 1026 at 1080p), 560 px wide; every margin and size a multiple of 4 dp",
-      "SAFE = 0.05f" in cc and "PANEL_W = 560f / 1920f" in cc and "panelH = H - 2 * top" in cc and "Math.round(H * SAFE)" in cc
+      "SAFE = 0.05f" in cc and "PANEL_W = 560f / 1920f" in cc and "TALL_W = 560f / 1920f" in text(HOME / "ControlShape.java") and "screenH - 2 * Math.round(screenH * SAFE)" in text(HOME / "ControlShape.java") and "Math.round(H * SAFE)" in cc
       and all(int(n) % 4 == 0 for n in re.findall(r"dp\((\d+)\)", cc) if int(n) not in (1, 2, 3, 6, 24, 16, 8, 12)) and "dp(10)" not in cc and "dp(20)" not in cc)
 pin = text(HOME / "PinPrompt.java")
 gaps = [int(n) for n in re.findall(r"(?:topMargin|leftMargin|bottomMargin) = dp\(a, (\d+)\)", pin)]
@@ -58,8 +58,8 @@ setup = text(HOME / "setup/SetupActivity.java")
 sg = {int(n) for n in re.findall(r"(?:add\([^\n]*,\s|right\()dp\((\d+)\)\)", setup)}
 check("setup screens: every gap is 8, 16, 24 or 32 px (4 to 16 dp, multiples of 4 dp)", sg and all(n % 4 == 0 for n in sg), sorted(sg))
 phone = text(HOME / "PhoneActivity.java")
-m = re.search(r"col\.setPadding\(0, dp\((\d+)\), 0, dp\(\d+\)\);", phone)
-check("«تحكم من الجوال»: the title starts at y >= 54 (28 dp = 56 px)", m is not None and int(m.group(1)) >= 27, m and m.group(1))
+m = re.search(r"col\.setPadding\(0, Math\.max\(dp\((\d+)\), safe\), 0, Math\.max\(dp\(\d+\), safe\)\);", phone)
+check("«تحكم من الجوال»: the title starts at y >= 54 (28 dp = 56 px, and never above the 5 % safe area)", m is not None and int(m.group(1)) >= 27 and "heightPixels * 0.05f" in phone, m and m.group(1))
 check("the phone's allow/deny buttons: 24 px apart", "p.setMarginEnd(dp(12));" in phone)
 
 # the month line is shown whole
@@ -72,7 +72,7 @@ check("…and neither has its English", "Standard (January, February, March)" in
 # the matches and markets pages by keys (docs/SETTINGS.md has the path)
 hub = text(APP / "SettingsHub.java")
 cats = re.findall(r'^\s*\{([A-Z]+), "', hub[hub.index("CATEGORIES = {"):], re.M)
-check("hub order: ADHAN wide, then two to a row; «المزيد» is the 10th tile after it (the right one of the 5th row's second)", cats[:11] == ["ADHAN", "PLACE", "CLOCK", "LISTEN", "CARDS", "LOOK", "CONTROL", "PHONE", "UPDATE", "REPORT", "MORE"], cats[:11])
+check("hub order: CITY wide (4.3.1), then two to a row from ADHAN; «المزيد» is the 11th tile after it", cats[:12] == ["CITY", "ADHAN", "PLACE", "CLOCK", "LISTEN", "CARDS", "LOOK", "CONTROL", "PHONE", "UPDATE", "REPORT", "MORE"], cats[:11])
 check("«المباريات والأسواق» is the first button of «المزيد»", [c for c in cats if c in ("CONTENT", "APPS", "SHOWS", "PARENTAL", "FAMILY", "LANG")][0] == "CONTENT")
 rows = re.findall(r'^\s*row\("([^"]+)"', settings[settings.index("private void render()"):], re.M)
 content = ["مباريات اليوم", "الفرق المتابعة (", "الدوريات كاملة", "رياضات أخرى", "صفحة الأسواق"]

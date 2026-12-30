@@ -100,7 +100,10 @@ public class MainActivity extends Activity {
     private LinearLayout content, dockRow;
     private FrameLayout hero;
     private LinearLayout grid;
-    private View glow;
+    private View glow;   // null while «توهّج لون التطبيق» is off (nothing allocated, nothing animated)
+    private int glowSlot;
+    private FrameLayout glowRoot;
+    private float glowShare = 0f;
     private GradientDrawable glowDrawable;   // the one gradient, its colours changed in place (no allocation per move)
     private float glowAlphaTo = -1f, shadeTo = 0f;
     private ImageView wallBack, wallFront;
@@ -209,6 +212,14 @@ public class MainActivity extends Activity {
     @Override
     protected void onCreate(Bundle b) {
         super.onCreate(b);
+        if (CrashLoopStore.safe(this)) {   // 4.3.5 (R7): the home died twice right after starting: the safe page, never a black screen
+            safeRedirect = true;
+            openSafePage();
+            finish();
+            return;
+        }
+        CrashLoopStore.opened(this);   // 4.3.5: the screen must draw its first frame within 20 s, or the next start counts a hang (CrashLoop)
+        getWindow().getDecorView().getViewTreeObserver().addOnDrawListener(firstDraw);
         if (DebugFlags.on(this, "keytrace")) KeyTrace.install();
         dbgFocus = DebugFlags.focusMask(this);   // a tester's switches for the tile's focus animation (dock.sh debug plainfocus ...)
         FamilyDnsAndroid.status(this);   // first use in this process: undoes a Family DNS check that a crash cut short
@@ -222,7 +233,9 @@ public class MainActivity extends Activity {
                 View.SYSTEM_UI_FLAG_FULLSCREEN | View.SYSTEM_UI_FLAG_HIDE_NAVIGATION
                         | View.SYSTEM_UI_FLAG_IMMERSIVE_STICKY | View.SYSTEM_UI_FLAG_LAYOUT_STABLE);
         setContentView(buildUi());
-        showSnapshot();   // the home's last picture (or its skeleton) at once; it fades out when the live views have painted
+        showSnapshot();   // a cold start: the home's last picture when there is a good one, at once; it fades out when the live views have painted. Never a skeleton, never black blocks
+        resumeAt = SystemClock.elapsedRealtime();
+        firstFrameWallpaper();   // the small copy of the last photo in the first frame
         getWindow().getDecorView().getViewTreeObserver().addOnGlobalFocusChangeListener((was, now) -> { KeyTrace.focusChanged(); placeName(); });   // FavBar: the name only in the bar
         getWindow().getDecorView().getViewTreeObserver().addOnGlobalFocusChangeListener((was, now) -> {   // design/43: the top row opens while the focus is in it, and closes after
             if (pillBar == null || barHeld) return;
@@ -254,16 +267,29 @@ public class MainActivity extends Activity {
         InternalReceivers.register(this, reminderDue, new IntentFilter(ReminderReceiver.SHOW));
     }
 
+    /** the photos were let go: decoding the next one starts HERE, at the start of the return (off the main thread, at screen size), not after the first frame's provider queries */
+    @Override
+    protected void onStart() {
+        super.onStart();
+        if (wallTrimmed) { wallTrimmed = false; nextWallpaper(); }
+    }
+
     @Override
     protected void onRestart() {
         super.onRestart();
-        showSnapshot();   // coming back from an app: the last picture covers the moment before the cards paint
+        // the Activity only stopped: its live views are all still there, so NO overlay (the picture is for a cold start only)
+        resumeAt = SystemClock.elapsedRealtime();
+        photoLogged = false;
+        sharpLogged = false;
+        firstFrameWallpaper();
     }
 
     @Override
     protected void onResume() {
         super.onResume();
         resumed = true;
+        if (resumeAt == 0) resumeAt = SystemClock.elapsedRealtime();
+        firstFrameWallpaper();   // (a return that did not restart: the photo may have been let go by onTrimMemory)
         handler.postDelayed(snapTick, HomeSnapshot.IDLE_MS);
         if (sa.urtv.home.setup.SetupReopen.take()) {   // «إعداد تلفزيوني» was left behind by the home switch: its progress and its done screen come back (once)
             try { guarded(ParentalPolicy.WIDGET_MATCHES, null, S.t("إعداد تلفزيوني"), () -> launch(new Intent(this, sa.urtv.home.setup.SetupActivity.class).addFlags(Intent.FLAG_ACTIVITY_REORDER_TO_FRONT))); } catch (RuntimeException ignored) { }   // the person opened this screen already (its own lock was passed then)
@@ -271,6 +297,7 @@ public class MainActivity extends Activity {
         sa.urtv.home.phone.PhoneUpdater.homeIsUp(getApplicationContext());   // an update cover waiting in front for this home closes now
         sa.urtv.home.setup.SetupHook.homeUp(this);   // «تخلّص من واجهة المصنع»: this boot's home came up (BootGuard)
         UpdateCarry.homeShown = true;   // the carry-over after our update asks whether our home is in front
+        if (!Parental.state(this).kids) BetaNotes.maybeAsk(this);   // 4.3.3: only on the beta channel, once: after a beta update, or after a crash
         front = new java.lang.ref.WeakReference<>(this);   // TypeService's key hand-over (keyFromService)
         backExit.reset(); backGuarded = false;   // «الخروج من تلفزيونك»: a new visit, its count and its hint start again
         sa.urtv.home.tilawah.AdhanFront.home(true);   // «الأذان على شاشة التوقف فقط»: the adhan's alarm asks what is in front
@@ -289,7 +316,7 @@ public class MainActivity extends Activity {
         updateNowPlaying();
         homeCard.refresh();
         applyClean();   // «UrTV النظيف» changed while another screen was in front (after the card refresh: applyClean may hide the card)
-        if (reminder != null) { reminder.refresh(); ReminderScheduler.schedule(this); }   // a card that came due while another app was in front; the alarm follows the tasks
+        if (reminder != null) reminder.refresh(true);   // a card that came due while another app was in front; the alarm follows the tasks (both off the UI thread: QA-3)
         readAnimationScale();
         loadTvRows();   // what one watched since: «أكمل المشاهدة» moves on
         showUpdateResult();
@@ -326,7 +353,7 @@ public class MainActivity extends Activity {
         if (appsEdit != null) leaveAppsEdit();   // the same for «تعديل التطبيقات»
         handler.removeCallbacks(rotateWallpaper);
         handler.removeCallbacks(snapTick);
-        if (snapOverlay == null) HomeSnapshot.capture(this, homeRoot, null);   // the picture the next start draws first
+        if (snapOverlay == null && WallFirstFrame.snapshotWorthKeeping(fullPhotoShown, appsShown, wallTrimmed)) HomeSnapshot.capture(this, homeRoot, null);   // the picture the next cold start draws first: never one without the photo or the apps bar
         unregisterReceiver(tick);
         if (inputsPopup != null) inputsPopup.dismiss();
         if (control != null) control.dismiss();   // its speed test stops with it
@@ -342,7 +369,8 @@ public class MainActivity extends Activity {
     @Override
     public void onTrimMemory(int level) {
         super.onTrimMemory(level);
-        if (level < TRIM_MEMORY_UI_HIDDEN || resumed || !Ram.tight(this)) return;
+        android.util.Log.i("UrTVHome", "trim level " + level + " (resumed=" + resumed + ", ram tier " + Ram.tier(this) + ")");
+        if (resumed || !Ram.trimNow(Ram.tier(this), level)) return;   // only when the system really asks (LOW: behind another app; MID: MODERATE and worse; NORMAL: never)
         homeCard.destroy();
         thinWallpaper();   // the photos go, one tiny stand-in stays so the way back is not black until the next photo decodes
         wallTrimmed = true;
@@ -355,7 +383,7 @@ public class MainActivity extends Activity {
     private long snapShownAt;
     private final Runnable snapTick = new Runnable() {   // while the home is in front and idle: a fresh picture every ten minutes
         @Override public void run() {
-            if (resumed && snapOverlay == null) HomeSnapshot.capture(MainActivity.this, homeRoot, null);
+            if (resumed && snapOverlay == null && WallFirstFrame.snapshotWorthKeeping(fullPhotoShown, appsShown, wallTrimmed)) HomeSnapshot.capture(MainActivity.this, homeRoot, null);
             handler.postDelayed(this, HomeSnapshot.IDLE_MS);
         }
     };
@@ -375,17 +403,18 @@ public class MainActivity extends Activity {
         if (snapOverlay != null || homeRoot == null) return;
         android.util.DisplayMetrics dm = getResources().getDisplayMetrics();
         Bitmap b = HomeSnapshot.load(this, dm.widthPixels, dm.heightPixels);
-        View v;
-        if (b != null) {
-            ImageView iv = new ImageView(this);
-            iv.setScaleType(ImageView.ScaleType.FIT_XY);
-            iv.setImageBitmap(b);
-            v = iv;
-        } else v = HomeSnapshot.skeleton(this, GlassSource.look(this));
+        if (b == null) {   // no good picture (none, stale, another look, `debug nosnapshot`): no overlay at all, the live views and the look's own colour show, never black blocks
+            android.util.Log.i("UrTVHome", "snapshot overlay: none (no usable picture)");
+            return;
+        }
+        ImageView v = new ImageView(this);
+        v.setScaleType(ImageView.ScaleType.FIT_XY);
+        v.setImageBitmap(b);
         v.setFocusable(false);
         homeRoot.addView(v, new FrameLayout.LayoutParams(-1, -1));
         snapOverlay = v;
         snapShownAt = android.os.SystemClock.elapsedRealtime();
+        android.util.Log.i("UrTVHome", "snapshot overlay: picture shown");
         handler.removeCallbacks(snapCheck);
         handler.postDelayed(snapCheck, 120);
     }
@@ -394,27 +423,87 @@ public class MainActivity extends Activity {
         final View v = snapOverlay;
         if (v == null) return;
         snapOverlay = null;
+        android.util.Log.i("UrTVHome", "snapshot overlay: gone after " + (android.os.SystemClock.elapsedRealtime() - snapShownAt) + " ms");
         v.animate().alpha(0f).setDuration(HomeSnapshot.FADE_MS).withEndAction(() -> { if (homeRoot != null) homeRoot.removeView(v); }).start();
     }
 
-    /** both wallpaper bitmaps are let go; the one in front leaves a 160 px copy (about 100 KB), which CENTER_CROP stretches soft until the next photo fades in over it */
-    private void thinWallpaper() {
-        android.graphics.drawable.Drawable d = wallFront == null ? null : wallFront.getDrawable();
-        Bitmap thumb = null;
-        try {
-            if (d instanceof android.graphics.drawable.BitmapDrawable) {
-                Bitmap b = ((android.graphics.drawable.BitmapDrawable) d).getBitmap();
-                if (b != null && b.getWidth() > 0 && b.getHeight() > 0) thumb = Bitmap.createScaledBitmap(b, 160, Math.max(1, 160 * b.getHeight() / b.getWidth()), true);
+    /** 4.3.1 hotfix: the small (480 px) copy of the photo in front: in memory and on disk, drawn in the first frame of a start or a return when no photo is in a view (WallFirstFrame) */
+    private volatile Bitmap smallPhoto;
+    private boolean fullPhotoShown, photoLogged, sharpLogged;
+    private long resumeAt;
+    private static final String WALL_SMALL = "wall-small.webp";
+
+    private void firstFrameWallpaper() {
+        if (wallFront == null) return;
+        boolean has = wallFront.getDrawable() != null;
+        java.io.File f = new java.io.File(getFilesDir(), WALL_SMALL);
+        int how = WallFirstFrame.source(has, smallPhoto != null, f.isFile());
+        if (how == WallFirstFrame.MEMORY || how == WallFirstFrame.DISK) {
+            Bitmap b = how == WallFirstFrame.MEMORY ? smallPhoto : android.graphics.BitmapFactory.decodeFile(f.getPath());
+            if (b != null) {
+                smallPhoto = b;
+                wallFront.setImageBitmap(b);
+                wallFront.setAlpha(1f);
+                logFirstPhoto(how == WallFirstFrame.MEMORY ? "small copy, memory" : "small copy, disk");
+                return;
             }
-        } catch (RuntimeException | OutOfMemoryError ignored) { thumb = null; }
+        }
+        logFirstPhoto(has ? "photo kept" : "none, the look's colour");
+    }
+
+    /** one line per return for the tester: the time from the home coming back to the first photo frame (tag UrTVHome) */
+    private void logFirstPhoto(String how) {
+        if (photoLogged) return;
+        photoLogged = true;
+        android.util.Log.i("UrTVHome", "resume to first photo frame: " + (SystemClock.elapsedRealtime() - resumeAt) + " ms (" + how + "), ram tier " + Ram.tier(this));
+    }
+
+    /** the small copy of a photo just shown, made off the main thread */
+    private void saveSmallPhoto(Bitmap src) {
+        try {
+            int w = WallFirstFrame.SMALL_W, h = WallFirstFrame.smallHeight(src.getWidth(), src.getHeight());
+            Bitmap small = Bitmap.createScaledBitmap(src, w, h, true);
+            smallPhoto = small;
+            java.io.File tmp = new java.io.File(getFilesDir(), WALL_SMALL + ".tmp");
+            try (java.io.FileOutputStream out = new java.io.FileOutputStream(tmp)) { small.compress(Bitmap.CompressFormat.WEBP, 80, out); }
+            if (!tmp.renameTo(new java.io.File(getFilesDir(), WALL_SMALL))) tmp.delete();
+        } catch (Exception | OutOfMemoryError ignored) { }
+    }
+
+    /**
+     * both wallpaper bitmaps are let go but a stand-in always stays (never a bare view): the small copy when there is one, else a 480 px copy of whatever the view draws (a BitmapDrawable or any
+     * other drawable, rendered small); when no copy can be made (out of memory) the photos are left as they are, not nulled. CENTER_CROP stretches it soft until the next photo fades in over it.
+     */
+    private void thinWallpaper() {
+        Bitmap thumb = smallPhoto;
+        if (thumb == null) {
+            android.graphics.drawable.Drawable d = wallFront == null ? null : wallFront.getDrawable();
+            try {
+                if (d instanceof android.graphics.drawable.BitmapDrawable) {
+                    Bitmap b = ((android.graphics.drawable.BitmapDrawable) d).getBitmap();
+                    if (b != null && b.getWidth() > 0 && b.getHeight() > 0) thumb = Bitmap.createScaledBitmap(b, WallFirstFrame.SMALL_W, Math.max(1, WallFirstFrame.SMALL_W * b.getHeight() / b.getWidth()), true);
+                } else if (d != null && d.getIntrinsicWidth() > 0 && d.getIntrinsicHeight() > 0) {
+                    thumb = Bitmap.createBitmap(WallFirstFrame.SMALL_W, Math.max(1, WallFirstFrame.SMALL_W * d.getIntrinsicHeight() / d.getIntrinsicWidth()), Bitmap.Config.ARGB_8888);
+                    android.graphics.Canvas cv = new android.graphics.Canvas(thumb);
+                    d.setBounds(0, 0, thumb.getWidth(), thumb.getHeight());
+                    d.draw(cv);
+                }
+            } catch (RuntimeException | OutOfMemoryError e) { thumb = null; }
+        }
+        if (thumb == null) {   // nothing to leave behind: keep what is there rather than a bare view
+            android.util.Log.i("UrTVHome", "trim: no stand-in could be made, the photos stay");
+            return;
+        }
+        fullPhotoShown = false;
         for (ImageView v : new ImageView[] {wallFront, wallBack}) if (v != null) v.setImageDrawable(null);   // both photos (not the fade's end: tilawah_test)
-        if (thumb != null) wallFront.setImageBitmap(thumb);
+        if (wallFront != null) wallFront.setImageBitmap(thumb);
     }
     /** the photos were let go (onTrimMemory): the next onResume shows one at once */
     private boolean wallTrimmed;
 
     @Override
     protected void onDestroy() {
+        if (safeRedirect) { super.onDestroy(); return; }   // nothing of the screen was made (CrashLoop)
         unregisterReceiver(packages);
         KeyTrace.release();
         unregisterReceiver(dockChanged);
@@ -428,6 +517,25 @@ public class MainActivity extends Activity {
         clockReads.shutdownNow();
         homeCard.destroy();
         super.onDestroy();
+    }
+
+    private boolean safeRedirect;   // 4.3.5: this instance only opened SafeActivity and finished
+
+    /** 4.3.5: the first frame of the home screen was drawn: marked once (off the draw itself), then the listener goes */
+    private final android.view.ViewTreeObserver.OnDrawListener firstDraw = new android.view.ViewTreeObserver.OnDrawListener() {
+        @Override public void onDraw() {
+            final android.view.ViewTreeObserver.OnDrawListener self = this;
+            handler.post(() -> {
+                CrashLoopStore.drew(MainActivity.this);
+                android.view.ViewTreeObserver o = getWindow().getDecorView().getViewTreeObserver();
+                if (o.isAlive()) o.removeOnDrawListener(self);
+            });
+        }
+    };
+
+    /** 4.3.5 (R7): never behind the family lock: a home that keeps dying cannot ask for the PIN, and the page only offers the TV's own home */
+    private void openSafePage() {
+        launch(new Intent(this, SafeActivity.class));
     }
 
     @Override
@@ -455,6 +563,7 @@ public class MainActivity extends Activity {
 
     @Override
     public void onBackPressed() {
+        if (nudge != null && nudge.getVisibility() == View.VISIBLE && (nudgeCard.hasFocus() || nudgeLater.hasFocus())) { snoozeNudge(); return; }   // Back on the bar hides it
         // Home has nowhere to go back to; Back from the grid returns to the dock.
         boolean scrolled = scroll.getScrollY() > 0 && !dockCards.isEmpty();
         if (scrolled) dockCards.get(0).requestFocus();
@@ -474,6 +583,7 @@ public class MainActivity extends Activity {
 
     private View buildUi() {
         FrameLayout root = new FrameLayout(this);
+        glowRoot = root;
         root.setBackgroundColor(GlassSource.look(this).base);   // the look's own solid colour, never black while something loads
         homeRoot = root;
         // The home is built in code, so it inherits no direction from the window: set it here and
@@ -485,7 +595,7 @@ public class MainActivity extends Activity {
         // every frame of the tray's focus move then blits one texture instead of drawing a photo and three translucent full-screen layers (the render thread's cost was 14-18 ms issue + 18-28 ms gpu per frame)
         FrameLayout backdrop = new FrameLayout(this);
         backdrop.setClipChildren(false);
-        if (!DebugFlags.on(this, "nobackdrop") && !((android.app.ActivityManager) getSystemService(ACTIVITY_SERVICE)).isLowRamDevice()) backdrop.setLayerType(View.LAYER_TYPE_HARDWARE, null);
+        if (!DebugFlags.on(this, "nobackdrop") && !((android.app.ActivityManager) getSystemService(ACTIVITY_SERVICE)).isLowRamDevice() && !Ram.tight(this)) backdrop.setLayerType(View.LAYER_TYPE_HARDWARE, null);
         root.addView(backdrop, new FrameLayout.LayoutParams(-1, -1));
         wallBack = wallpaperLayer();
         wallFront = wallpaperLayer();
@@ -508,9 +618,8 @@ public class MainActivity extends Activity {
             wallpapers = getAssets().list("wallpapers");
         } catch (java.io.IOException ignored) { }
 
-        glow = new View(this);
-        root.addView(glow, new FrameLayout.LayoutParams(-1, -1));
-        setGlow(glowColor);
+        glowSlot = root.getChildCount();   // «توهّج لون التطبيق»: off by default, then no view is made at all; on, it takes this place
+        applyGlowMode();
 
         scroll = new HomeScrollView(this);
         scroll.setVerticalScrollBarEnabled(false);
@@ -568,6 +677,13 @@ public class MainActivity extends Activity {
                 View head = pillRow == null ? null : (View) pillRow.getParent();
                 if (head == null || head.getHeight() == 0) return bar(132);
                 return head.getTop() + pillRow.getBottom() + bar(24);
+            }
+            @Override public int[] clockBox() {   // Bugami/AB_myTV: where the clock's row is, for the short weather beside it
+                View row = clock == null ? null : (View) clock.getParent();
+                if (row == null || row.getWidth() == 0) return null;
+                int[] at = new int[2];
+                row.getLocationOnScreen(at);
+                return new int[]{at[0], at[1], at[0] + row.getWidth(), at[1] + row.getHeight()};
             }
             @Override public boolean light() { return lightNow; }
             @Override public void focus(View target, String which, boolean has) {
@@ -1069,6 +1185,10 @@ public class MainActivity extends Activity {
             @Override public void openSaver() { guarded(ParentalPolicy.PILL_SAVER, SAVER_PKG, "شاشة التوقف", MainActivity.this::startSaver); }   // OK starts it, as optimize/start-saver.sh --preview does
             @Override public void openSaverSettings() { guarded(ParentalPolicy.PILL_SAVER_SETTINGS, SAVER_PKG, "شاشة التوقف", () -> openPackage(SAVER_PKG)); }   // a long OK: its settings
             @Override public void openOurSettings() { MainActivity.this.openOurSettings(false); }
+            @Override public void openCity() { MainActivity.this.openCity(); }
+            @Override public void openGames() { MainActivity.this.openOurSettings(false, "games"); }
+            @Override public String updateLine() { return MainActivity.this.buildMismatchLine(); }
+            @Override public void openUpdate() { launchGuarded(ParentalPolicy.PILL_UPDATES, new Intent(MainActivity.this, UpdateActivity.class), "تحديث تلفزيوني"); }
             @Override public void openSleep(View anchor) { guarded(ParentalPolicy.PILL_SLEEP, null, S.t("مؤقت النوم"), () -> showSleep(anchor)); }
             @Override public boolean saverInstalled() { return isInstalled(SAVER_PKG); }
             @Override public Typeface font(String family) { return MainActivity.this.font(family); }
@@ -1110,6 +1230,9 @@ public class MainActivity extends Activity {
     private int appsGen;   // each buildApps() is a new generation: an older load that finishes late is dropped
     private boolean appsShown, entranceDue;
     static final int BATCH_ROWS = 2;   // grid rows added per pass of the UI thread
+
+    private int dockRetries;
+    private final Runnable dockRetry = () -> { if (!isDestroyed() && !isFinishing()) buildApps(); };
 
     private void buildApps() {
         if (edit != null) abandonEdit();
@@ -1171,6 +1294,8 @@ public class MainActivity extends Activity {
         for (App a : all) byPkg.put(a.pkg, a);
         List<App> dock = new ArrayList<>();
         for (String p : wanted) if (byPkg.containsKey(p)) dock.add(byPkg.remove(p));
+        long again = DockRetry.next(dockRetries, wanted.length, dock.size());   // some chosen favourites not in the system's list yet (a cold start): the row is built again soon
+        if (again >= 0) { dockRetries++; handler.postDelayed(dockRetry, again); android.util.Log.i("UrTVHome", "favourites: " + dock.size() + " of " + wanted.length + " found, building the row again in " + again + " ms"); }
         cardByPkg.clear();
         List<App> rest = new ArrayList<>(byPkg.values());   // by name, then in the owner's order (inSavedOrder)
         Collections.sort(rest, (x, y) -> x.label.compareToIgnoreCase(y.label));
@@ -1448,6 +1573,7 @@ public class MainActivity extends Activity {
             p.setNextFocusUpId(p.getId());
             p.setNextFocusDownId(card != null ? card.getId() : dockId != View.NO_ID ? dockId : p.getId());
         }
+        wireNudge();   // the bar above the top row (when it shows): UP from the buttons reaches it
         int topId = card != null ? card.getId() : pills.get(0).getId();
         if (fMt != null && fPr != null && fWx != null) topId = fMt.getId();   // the football home: ▲ from the tray is the games
         if (nowCard != null) {   // the «يُتلى الآن» card: down to the cards or the dock, left and up to the pills (right: the end of the row)
@@ -1880,61 +2006,144 @@ public class MainActivity extends Activity {
 
     private static final String NUDGE_PREFS = "home_nudge";
     private LinearLayout nudge;
-    private TextView nudgeCard, nudgeLater;
+    private TextView nudgeCard, nudgeLater, nudgeAsk;   // nudgeAsk: «وين أنت؟…», the city question's words before its two buttons
 
-    /** the card at the top while we are not the TV's Home (HomeNudgeRule): it opens «إعداد تلفزيوني» (behind its lock like every way in), «لاحقاً» hides it for 3 days */
+    /**
+     * the bar at the top while we are not the TV's Home (HomeNudgeRule): ONE short line, so it never covers a card (the first version was a two-line card with a button under it, over the
+     * prayer card); OK on it opens «إعداد تلفزيوني» (behind its lock like every way in), «لاحقاً» hides it for 7 days, then 30, then for good. It is reachable with the remote: it takes the
+     * focus the first time it shows, UP from the top row reaches it (wireNudge), and Back while it is focused hides it.
+     */
     private void buildHomeNudge(FrameLayout root) {
         nudge = new LinearLayout(this);
-        nudge.setOrientation(LinearLayout.VERTICAL);
-        nudge.setGravity(Gravity.CENTER_HORIZONTAL);
-        nudgeCard = text(18, "sans-serif-medium", 0xFFFFFFFF);
-        nudgeCard.setText(S.t("خلّ تلفزيونك يفتح على UrTV") + "\n" + S.t("اضغط هنا وكمّل إعداد تلفزيوني (دقيقتين)"));
+        nudge.setOrientation(LinearLayout.HORIZONTAL);
+        nudge.setLayoutDirection(Dir.layout());
+        nudge.setGravity(Gravity.CENTER_VERTICAL);
+        nudgeCard = text(16, "sans-serif-medium", 0xFFFFFFFF);
+        nudgeCard.setText(S.t("خلّ تلفزيونك يفتح على UrTV"));
         nudgeCard.setGravity(Gravity.CENTER);
-        nudgeCard.setLineSpacing(dp(4), 1f);
-        nudgeCard.setPadding(dp(24), dp(14), dp(24), dp(14));
-        nudgeCard.setMaxWidth(dp(520));
+        nudgeCard.setSingleLine(true);
+        nudgeCard.setPadding(dp(24), dp(9), dp(24), dp(9));
+        nudgeCard.setMaxWidth(dp(420));
         nudgeCard.setFocusable(true);
         nudgeCard.setClickable(true);
         nudgeCard.setId(View.generateViewId());
         nudgeCard.setOnClickListener(v -> {
+            if (nudgeIsDoctor) { doctorCodeShown = true; updateHomeNudge(false); return; }   // 4.3.7: «ثبّته» says Downloader's code on the same bar (nothing is installed by us)
+            if (nudgeIsUpdate) { launchGuarded(ParentalPolicy.PILL_UPDATES, new Intent(this, UpdateActivity.class), "تحديث تلفزيوني"); return; }   // 4.3.1: the builds differ
+            if (nudgeIsCity) { openCity(); return; }   // 4.3.1: the same bar asks for the city while it is due
             try { guarded(ParentalPolicy.WIDGET_MATCHES, null, S.t("إعداد تلفزيوني"), () -> launch(new Intent(this, sa.urtv.home.setup.SetupActivity.class))); } catch (RuntimeException ignored) { }
         });
         nudgeLater = text(14, "sans-serif-medium", 0xFFFFFFFF);
         nudgeLater.setText(S.t("لاحقاً"));
         nudgeLater.setGravity(Gravity.CENTER);
-        nudgeLater.setPadding(dp(22), dp(8), dp(22), dp(8));
+        nudgeLater.setPadding(dp(22), dp(9), dp(22), dp(9));
         nudgeLater.setFocusable(true);
         nudgeLater.setClickable(true);
         nudgeLater.setId(View.generateViewId());
-        nudgeLater.setOnClickListener(v -> {
-            getSharedPreferences(NUDGE_PREFS, MODE_PRIVATE).edit().putLong("later_until", HomeNudgeRule.laterUntil(System.currentTimeMillis())).apply();
-            updateHomeNudge(false);
-        });
-        nudgeCard.setNextFocusDownId(nudgeLater.getId());
-        nudgeLater.setNextFocusUpId(nudgeCard.getId());
+        nudgeLater.setOnClickListener(v -> snoozeNudge());
+        nudgeAsk = text(16, "sans-serif-medium", 0xFFFFFFFF);
+        nudgeAsk.setText(S.t("وين أنت؟ اختر مدينتك عشان الطقس والصلاة"));
+        nudgeAsk.setSingleLine(true);
+        nudgeAsk.setPadding(dp(24), dp(9), dp(24), dp(9));
+        nudgeAsk.setGravity(Gravity.CENTER);
+        nudgeAsk.setVisibility(View.GONE);
+        nudge.addView(nudgeAsk, new LinearLayout.LayoutParams(-2, -2));
         nudge.addView(nudgeCard, new LinearLayout.LayoutParams(-2, -2));
         LinearLayout.LayoutParams lp2 = new LinearLayout.LayoutParams(-2, -2);
-        lp2.topMargin = dp(8);
+        lp2.setMarginStart(dp(8));
         nudge.addView(nudgeLater, lp2);
         nudge.setVisibility(View.GONE);
         root.addView(nudge, lp(-2, -2, Gravity.TOP | Gravity.CENTER_HORIZONTAL, 0, dp(30), 0, 0));
     }
 
-    /** as the home comes to the front: show or hide the card; {@code takeFocus} puts the focus on it the first time it appears, so OK is all it takes */
+    /** «لاحقاً» (or Back on the bar): hidden for 7 days, then 30 after a second press, then never; the number of presses is kept */
+    private void snoozeNudge() {
+        if (nudgeIsDoctor) { DoctorOfferStore.dismiss(this, BuildConfig.VERSION_CODE); doctorCodeShown = false; updateHomeNudge(false); return; }   // 4.3.7: «لاحقاً» = never again for this build
+        android.content.SharedPreferences sp = getSharedPreferences(NUDGE_PREFS, MODE_PRIVATE);
+        String k = nudgeIsUpdate ? "ver_" : nudgeIsCity ? "city_" : "";   // the city question waits on its own count
+        int presses = sp.getInt(k + "later_count", 0);
+        sp.edit().putLong(k + "later_until", HomeNudgeRule.laterUntil(System.currentTimeMillis(), presses)).putInt(k + "later_count", presses + 1).apply();
+        updateHomeNudge(false);
+    }
+
+    private boolean nudgeIsCity;      // the bar is asking for the city (CityAskRule), not for «إعداد تلفزيوني»
+    private boolean nudgeIsDoctor;    // 4.3.7: the bar offers «فحص تلفزيونك» after an update (DoctorOfferRule); OK says Downloader's code
+    private boolean doctorCodeShown;  // «ثبّته» was pressed: the bar says the code
+    private boolean nudgeIsUpdate;    // 4.3.1: the bar says the two apps are not the same build (VersionMismatchRule); OK opens «تحديث تلفزيوني»
+
+    /** the build (versionCode) of the screensaver app, 0 when it is not installed */
+    private long saverBuild() {
+        try {
+            android.content.pm.PackageInfo p = getPackageManager().getPackageInfo(SAVER_PKG, 0);
+            return android.os.Build.VERSION.SDK_INT >= 28 ? p.getLongVersionCode() : (long) p.versionCode;
+        } catch (Exception e) { return 0; }
+    }
+
+    /** 4.3.1: the one line when the home and the screensaver are not the same build (a Downloader update brings the home alone); null when they are, or no screensaver */
+    private String buildMismatchLine() {
+        int m = VersionMismatchRule.which(BuildConfig.VERSION_CODE, saverBuild());
+        return m == VersionMismatchRule.SAVER_OLDER ? S.t("حدّث شاشة التوقف عشان تطلع الألعاب والمزايا الجديدة")
+            : m == VersionMismatchRule.HOME_OLDER ? S.t("حدّث الشاشة الرئيسية عشان تعمل مزايا شاشة التوقف الجديدة") : null;
+    }
+    private boolean cityChosenNow = true;   // from the screensaver's last answer: true when it said nothing, so nobody is asked
+    private boolean nudgeFocused;   // the bar took the focus once in this run of the home
+
+    /**
+     * the remote's way to the bar: UP from every top-row button reaches «خلّ تلفزيونك…», DOWN from the bar goes back to the first button, and the bar's own two buttons are side by side (the order
+     * follows the screen's direction). Called whenever the bar shows or hides and after wireFocus sets the buttons' own ids.
+     */
+    private void wireNudge() {
+        if (nudge == null || pills == null || pills.isEmpty()) return;
+        boolean on = nudge.getVisibility() == View.VISIBLE;
+        for (View p : pills) p.setNextFocusUpId(on ? nudgeCard.getId() : p.getId());
+        int pill0 = pills.get(0).getId();
+        nudgeCard.setNextFocusUpId(nudgeCard.getId());
+        nudgeLater.setNextFocusUpId(nudgeLater.getId());
+        nudgeCard.setNextFocusDownId(pill0);
+        nudgeLater.setNextFocusDownId(pill0);
+        boolean rtl = Dir.rtl();   // the card is first in the row: at the start side (the right in Arabic)
+        nudgeCard.setNextFocusRightId(rtl ? nudgeCard.getId() : nudgeLater.getId());
+        nudgeCard.setNextFocusLeftId(rtl ? nudgeLater.getId() : nudgeCard.getId());
+        nudgeLater.setNextFocusRightId(rtl ? nudgeCard.getId() : nudgeLater.getId());
+        nudgeLater.setNextFocusLeftId(rtl ? nudgeLater.getId() : nudgeCard.getId());
+    }
+
+    /** as the home comes to the front: show or hide the bar; {@code takeFocus} puts the focus on it the first time it appears (after the home has laid out and put its own focus), so OK is all it takes */
     private void updateHomeNudge(boolean takeFocus) {
         if (nudge == null) return;
-        if (cleanShown) { nudge.setVisibility(View.GONE); return; }   // «UrTV النظيف»: no notices
-        boolean show = HomeNudgeRule.show(isDefaultHome(), Parental.state(this).kids, getSharedPreferences(NUDGE_PREFS, MODE_PRIVATE).getLong("later_until", 0), System.currentTimeMillis());
+        if (cleanShown) { nudge.setVisibility(View.GONE); wireNudge(); return; }   // «UrTV النظيف»: no notices
+        android.content.SharedPreferences np = getSharedPreferences(NUDGE_PREFS, MODE_PRIVATE);
+        long nowMs = System.currentTimeMillis();
+        boolean kids = Parental.state(this).kids;
+        String mismatch = kids ? null : buildMismatchLine();
+        boolean askUpdate = mismatch != null && HomeNudgeRule.show(false, false, np.getLong("ver_later_until", 0), nowMs);   // the builds first: the city's chooser needs the new screensaver
+        boolean askCity = !askUpdate && mismatch == null && CityAskRule.show(isInstalled(SAVER_PKG), cityChosenNow, java.util.TimeZone.getDefault().getID(), kids, np.getLong("city_later_until", 0), nowMs);
+        boolean homeNudge = HomeNudgeRule.show(isDefaultHome(), kids, np.getLong("later_until", 0), nowMs);
+        DoctorOfferStore.refreshIfDue(this, () -> runOnUiThread(() -> updateHomeNudge(false)));   // 4.3.7: urtv-data's flag, at most every 6 hours, in the background
+        DoctorOfferRule.Flag doctorFlag = DoctorOfferStore.flag(this);
+        boolean askDoctor = !askUpdate && !askCity && !homeNudge && DoctorOfferRule.show(doctorFlag, isInstalled(DoctorOfferRule.PKG), DoctorOfferStore.updated(this), kids, DoctorOfferStore.dismissed(this), BuildConfig.VERSION_CODE);
+        boolean show = askUpdate || askCity || homeNudge || askDoctor;   // never two at once: the builds, then the city, then the nudge, then the doctor
         boolean was = nudge.getVisibility() == View.VISIBLE;
+        nudgeIsCity = askCity;
+        nudgeIsUpdate = askUpdate;
+        nudgeIsDoctor = askDoctor;
+        if (!askDoctor) doctorCodeShown = false;
+        nudgeCard.setText(askUpdate ? S.t("حدّث الآن") : askCity ? S.t("اختر المدينة") : askDoctor ? S.t("ثبّته") : S.t("خلّ تلفزيونك يفتح على UrTV"));
+        if (askUpdate) nudgeAsk.setText(mismatch); else if (askCity) nudgeAsk.setText(S.t("وين أنت؟ اختر مدينتك عشان الطقس والصلاة"));
+        else if (askDoctor) nudgeAsk.setText(doctorCodeShown ? S.t("افتح Downloader واكتب الرمز") + " " + doctorFlag.code : S.t("ساعدنا نحسّن UrTV، ثبّت فحص تلفزيونك، مجاني"));
+        nudgeAsk.setVisibility(askUpdate || askCity || askDoctor ? View.VISIBLE : View.GONE);
         if (show && !was) {
             GlassStyle.Look l = homeGlass();
+            nudgeAsk.setBackground(opaqueTile(18));   // its words sit on the glass too, over any photo
+            nudgeAsk.setTextColor(l.text);
             nudgeCard.setBackground(opaqueTile(18));
             nudgeCard.setTextColor(GlassPaint.focusColors(l.text, l.onFocus));
             nudgeLater.setBackground(opaqueTile(20));
             nudgeLater.setTextColor(GlassPaint.focusColors(l.text, l.onFocus));
         }
         nudge.setVisibility(show ? View.VISIBLE : View.GONE);
-        if (show && !was && takeFocus) nudgeCard.requestFocus();
+        wireNudge();
+        if (show && takeFocus && !nudgeFocused) nudge.post(() -> { if (nudge.getVisibility() == View.VISIBLE && !nudgeFocused) { nudgeFocused = true; nudgeCard.requestFocus(); } });
         else if (!show && was && (nudgeCard.hasFocus() || nudgeLater.hasFocus()) && !dockCards.isEmpty()) dockCards.get(0).requestFocus();
     }
 
@@ -2086,10 +2295,10 @@ public class MainActivity extends Activity {
         for (View c : dockCards) liftCard(c, false);
     }
 
-    /** One key while the mode is on. True: it is ours (every key but the volume and power ones). */
+    /** One key while the mode is on. True: it is ours (FavEdit.owns: the arrows, OK, Back and what would move the focus; every other key goes on). */
     private boolean editKey(KeyEvent e) {
         int k = e.getKeyCode();
-        if (AdhanKeys.reserved(k)) return false;
+        if (AdhanKeys.reserved(k) || !FavEdit.owns(k)) return false;
         if (e.getAction() != KeyEvent.ACTION_DOWN) return true;   // a release does nothing; it must not click the tile under the focus
         long now = SystemClock.uptimeMillis();
         int rep = e.getRepeatCount();
@@ -2205,6 +2414,9 @@ public class MainActivity extends Activity {
 
     /** The settings' «ترتيب كل التطبيقات» asks the home screen for the mode, or for the order by name again, with these extras. */
     static final String EXTRA_EDIT_APPS = "edit_apps", EXTRA_RESET_APPS = "reset_apps_order";
+    /** 4.3.4, with edit_apps: the settings' «التطبيقات المخفية»: the mode opens on «المخفية» with its list (people found no way back to a hidden app) */
+    static final String EXTRA_APPS_HIDDEN = "apps_hidden";
+    private boolean wantHiddenList;       // asked for with EXTRA_APPS_HIDDEN, waiting for the mode
 
     private AppsEdit appsEdit;            // null: the mode is off
     private boolean wantAppsEdit;         // asked for from the settings, waiting for the whole grid to be on screen
@@ -2231,12 +2443,17 @@ public class MainActivity extends Activity {
         }
         if (!i.getBooleanExtra(EXTRA_EDIT_APPS, false)) return false;
         wantAppsEdit = true;
+        wantHiddenList = i.getBooleanExtra(EXTRA_APPS_HIDDEN, false);
+        // 4.3.4: an app changed while the settings were in front: onResume (after this) would build the grid again and end the mode at once,
+        // so the grid is built now and the mode starts when it is done
+        if (appsStale) { appsStale = false; buildApps(); }
         beginPendingAppsEdit();
         return true;
     }
 
     /** «تعديل التطبيقات» from the long-press menu (on the app that was pressed) or from the settings (pkg null). The family lock asks first. */
     private void beginAppsEdit(String pkg) {
+        if (pkg != null) wantHiddenList = false;   // 4.3.4 review F1: a settings ask for the hidden list that a PIN or kids mode stopped is not the long press's
         if (kidsNoEdit()) return;
         guarded(ParentalPolicy.MENU_ARRANGE, null, S.t("تعديل التطبيقات"), () -> startAppsEdit(pkg));
     }
@@ -2261,11 +2478,17 @@ public class MainActivity extends Activity {
         List<String> order = gridPackages();
         hiddenFound.clear();
         for (ResolveInfo ri : Dock.hiddenApps(this)) hiddenFound.put(ri.activityInfo.packageName, ri);
+        boolean toHidden = wantHiddenList;
+        wantHiddenList = false;
+        if (toHidden && hiddenFound.isEmpty()) {
+            Toast.makeText(this, S.t("ما فيه تطبيقات مخفية"), Toast.LENGTH_SHORT).show();
+            return;
+        }
         if (order.isEmpty() && hiddenFound.isEmpty()) {
             Toast.makeText(this, S.t("كل تطبيقاتك في المفضلة"), Toast.LENGTH_SHORT).show();
             return;
         }
-        int focus = pkg != null ? order.indexOf(pkg) : -1;
+        int focus = toHidden ? order.size() : pkg != null ? order.indexOf(pkg) : -1;   // order.size(): «المخفية» (AppsEdit)
         if (focus < 0) {
             View f = getCurrentFocus();
             for (int i = 0; i < gridCards.size(); i++) if (gridCards.get(i) == f) focus = i;
@@ -2275,6 +2498,7 @@ public class MainActivity extends Activity {
         paintEditChrome();
         editHint.setVisibility(View.VISIBLE);
         paintAppsEdit();
+        if (toHidden) grid.post(() -> { if (appsEdit != null && appsEdit.onHiddenList() && hiddenCard != null) showHiddenList(); });   // its list at once, once laid out
     }
 
     /** Back: the order, what was hidden or shown and the favourites are kept (Dock.saveApps, one broadcast that builds the screen again). */
@@ -2319,10 +2543,10 @@ public class MainActivity extends Activity {
         else if (!dockCards.isEmpty()) dockCards.get(0).requestFocus();
     }
 
-    /** One key while the mode is on. True: it is ours (every key but the volume and power ones), as in «تعديل المفضلة». */
+    /** One key while the mode is on. True: it is ours (FavEdit.owns), as in «تعديل المفضلة». */
     private boolean appsEditKey(KeyEvent e) {
         int k = e.getKeyCode();
-        if (AdhanKeys.reserved(k)) return false;
+        if (AdhanKeys.reserved(k) || !FavEdit.owns(k)) return false;
         if (e.getAction() != KeyEvent.ACTION_DOWN) return true;   // a release does nothing; it must not click the tile under the focus
         long now = SystemClock.uptimeMillis();
         int rep = e.getRepeatCount();
@@ -2586,7 +2810,7 @@ public class MainActivity extends Activity {
                 if (inDock && dock.size() <= MIN_DOCK) { toast(S.t("المفضلة لا تقل عن %s", arabicDigits(String.valueOf(MIN_DOCK)))); return; }
                 if (inDock) { dock.remove(pkg); saveDock(dock, dock.isEmpty() ? null : dock.get(Math.max(0, i - 1))); }
                 Dock.hideOrShow(this, Collections.singletonList(pkg), true);   // back from «تعديل التطبيقات» ← «المخفية»
-                toast(S.t("أُخفي، ويرجع من «تعديل التطبيقات»"));
+                toast(S.t("أُخفي، ويرجع من الإعدادات: «التطبيقات المخفية»"));   // 4.3.4: the old line named a button the menu does not have
             };
         }
         ParentalPolicy.State family = Parental.state(this);
@@ -2880,6 +3104,7 @@ public class MainActivity extends Activity {
         GlassSource.setHomeLight(this, light);   // «تلقائي» on the other screens follows the home (kept only when it changes)
         String key = lookNow + "|" + GlassStyle.barPercent() + "|" + GlassStyle.dimPercent() + "|" + GlassStyle.focusStyle() + "|" + GlassStyle.of(lookNow, false).accent + "|" + GlassStyle.materialKey();   // a touch of «اللون والتحكم» repaints too
         if (light == lightNow && key.equals(paletteLook)) return;
+        applyGlowMode();
         lightNow = light;
         paletteLook = key;
         Look.Palette p = palette();
@@ -2984,7 +3209,14 @@ public class MainActivity extends Activity {
     private boolean clockReading, clockFirstDone;
 
     private void updateClock() {
-        if (!clockFirstDone) { clockFirstDone = true; updateClock(ConfigSnapshot.read(this)); return; }
+        if (!clockFirstDone) {
+            clockFirstDone = true;
+            // 4.3.4 QA-1: a home made again (a language change, recreate) draws at once from the answer this process already has, and the
+            // fresh read below goes off the UI thread; only the process's very first draw asks the screensaver here (nothing is on screen yet)
+            ConfigSnapshot known = ConfigSnapshot.known();
+            if (known == null) { updateClock(ConfigSnapshot.read(this)); return; }
+            updateClock(known);
+        }
         if (clockReading) return;
         clockReading = true;
         final android.content.Context app = getApplicationContext();
@@ -3013,6 +3245,7 @@ public class MainActivity extends Activity {
             return;
         }
         String[] zone = cfg.cityZone();
+        if (cfg.cityChosen != cityChosenNow) { cityChosenNow = cfg.cityChosen; updateHomeNudge(false); }   // 4.3.1: the question follows the screensaver's answer
         String tz = zone == null ? tvTz : zone[1];
         Calendar now = ClockZone.at(ms, tz);   // the city's time, like the prayer times beside it
         int h = now.get(Calendar.HOUR_OF_DAY);
@@ -3218,8 +3451,27 @@ public class MainActivity extends Activity {
 
     // ---------------------------------------------------------------- glow
 
+    /** «توهّج لون التطبيق»: off (default) makes no view and no gradient, light is a third of the strength, on is full. Applies at once, from the look's repaint. */
+    private void applyGlowMode() {
+        float share = GlowLook.share(GlassStyle.glowMode());
+        if (share == glowShare && (share == 0f) == (glow == null)) return;
+        glowShare = share;
+        if (share == 0f) {
+            if (glow != null) { glow.animate().cancel(); glowRoot.removeView(glow); glow = null; glowDrawable = null; glowAlphaTo = -1f; }
+            return;
+        }
+        if (glow == null) {
+            glow = new View(this);
+            glowRoot.addView(glow, Math.min(glowSlot, glowRoot.getChildCount()), new FrameLayout.LayoutParams(-1, -1));
+            glowAlphaTo = -1f;
+        }
+        setGlow(glowColor);
+        glow.setAlpha(glowAlphaTo < 0 ? 1f : glowAlphaTo);
+    }
+
     private void setGlow(int color) {
         glowColor = color;
+        if (glow == null) return;
         if (glowDrawable == null) {
             glowDrawable = new GradientDrawable();
             glowDrawable.setGradientType(GradientDrawable.RADIAL_GRADIENT);
@@ -3227,7 +3479,7 @@ public class MainActivity extends Activity {
             glowDrawable.setGradientRadius(getResources().getDisplayMetrics().widthPixels * GlowLook.RADIUS);
             glow.setBackground(glowDrawable);
         }
-        glowDrawable.setColors(new int[]{withAlpha(color, GlowLook.CENTRE_ALPHA), withAlpha(color, GlowLook.MID_ALPHA), Color.TRANSPARENT});
+        glowDrawable.setColors(new int[]{withAlpha(color, GlowLook.CENTRE_ALPHA * glowShare), withAlpha(color, GlowLook.MID_ALPHA * glowShare), Color.TRANSPARENT});
     }
 
     /**
@@ -3240,7 +3492,7 @@ public class MainActivity extends Activity {
 
     private void fadeGlow(float alpha) {
         // each move between tiles asks again for the same values: an animator is started only when the target changes (a held arrow started two every step)
-        if (glowAlphaTo != alpha) { glowAlphaTo = alpha; glow.animate().alpha(alpha).setDuration(300).start(); }
+        if (glow != null && glowAlphaTo != alpha) { glowAlphaTo = alpha; glow.animate().alpha(alpha).setDuration(300).start(); }
         // The grid sits over the photo's busiest middle part, so dim it while browsing apps.
         float shade = alpha < 1f ? 1f : 0f;
         if (shadeTo != shade) { shadeTo = shade; gridShade.animate().alpha(shade).setDuration(300).start(); }
@@ -3363,7 +3615,7 @@ public class MainActivity extends Activity {
 
     /** {how many, mode, rev}: none, mix and 0 when the screensaver app has none or does not answer */
     private Object[] ownInfo() {
-        try (Cursor c = getContentResolver().query(OWN, null, null, null, null)) {
+        try (Cursor c = getContentResolver().query(OWN, new String[] {"n", "mode", "rev", "home"}, null, null, null)) {   // no "dates": the screensaver app does not stat every photo for the home's wallpaper
             // an older screensaver app answers any path with its settings instead: no "n" column, no photos
             if (c != null && c.getColumnIndex("n") == 0 && c.moveToFirst()) {
                 int h = c.getColumnIndex("home");   // the home's own choice for «صوري» («مع صورنا», «فقط», «بدون»); an older screensaver says only the mode
@@ -3410,27 +3662,28 @@ public class MainActivity extends Activity {
     private void nextWallpaper() {
         handler.removeCallbacks(rotateWallpaper);
         if (wallpapers.length == 0) return;
-        final Object[] own = ownInfo();
-        final int ownCount = (Integer) own[0];
-        final boolean only = ownCount > 0 && "only".equals(own[1]);
-        final Object[] hp = homePackInfo();
-        @SuppressWarnings("unchecked") final java.util.Map<String, Integer> packs = only ? new java.util.LinkedHashMap<String, Integer>() : (java.util.Map<String, Integer>) hp[0];
-        if ((Long) own[2] != prefs().getLong("ownRev", 0) || !((String) hp[2]).equals(prefs().getString("homePacksRev", ""))) prefs().edit().putLong("ownRev", (Long) own[2]).putString("homePacksRev", (String) hp[2]).apply();
-        final String[] remote = only ? new String[0] : remotePhotos();
-        int packSum = 0;
-        for (int n : packs.values()) packSum += n;
-        // ours (bundled and hosted) come first, then the owner's, then the packs'; ours is out when the setting says so, but never when nothing else is there
-        final int base = only ? 0 : ((Boolean) hp[1] || ownCount + packSum == 0) ? wallpapers.length + remote.length : 0;
-        final int packBase = base + ownCount;
-        final int total = only ? ownCount : packBase + packSum;
-        if (wallIndex < 0) wallIndex = prefs().getInt("wallpaper", -1);
-        wallIndex = (wallIndex + 1) % (total * 4096);   // a counter: the position inside a round, and the round
-        prefs().edit().putInt("wallpaper", wallIndex).apply();
-        wallChangedAt = SystemClock.elapsedRealtime();
-        final int idx = only ? wallIndex % total : WallShuffle.of(total, wallIndex / total)[wallIndex % total];
-        final String fallback = "wallpapers/" + wallpapers[idx % wallpapers.length];
         final int gen = ++wallGen;   // a photo that arrives after a newer request is not shown
         new Thread(() -> {
+            // 4.3.1 hotfix: what is on the device (the screensaver app's provider, the disk) is read HERE, off the main thread: a dead screensaver process cold-starts for the first query and used to block the home's return
+            final Object[] own = ownInfo();
+            final int ownCount = (Integer) own[0];
+            final boolean only = ownCount > 0 && "only".equals(own[1]);
+            final Object[] hp = homePackInfo();
+            @SuppressWarnings("unchecked") final java.util.Map<String, Integer> packs = only ? new java.util.LinkedHashMap<String, Integer>() : (java.util.Map<String, Integer>) hp[0];
+            if ((Long) own[2] != prefs().getLong("ownRev", 0) || !((String) hp[2]).equals(prefs().getString("homePacksRev", ""))) prefs().edit().putLong("ownRev", (Long) own[2]).putString("homePacksRev", (String) hp[2]).apply();
+            final String[] remote = only ? new String[0] : remotePhotos();
+            int packSum = 0;
+            for (int n : packs.values()) packSum += n;
+            // ours (bundled and hosted) come first, then the owner's, then the packs'; ours is out when the setting says so, but never when nothing else is there
+            final int base = only ? 0 : ((Boolean) hp[1] || ownCount + packSum == 0) ? wallpapers.length + remote.length : 0;
+            final int packBase = base + ownCount;
+            final int total = only ? ownCount : packBase + packSum;
+            if (wallIndex < 0) wallIndex = prefs().getInt("wallpaper", -1);
+            wallIndex = (wallIndex + 1) % (total * 4096);   // a counter: the position inside a round, and the round
+            prefs().edit().putInt("wallpaper", wallIndex).apply();
+            wallChangedAt = SystemClock.elapsedRealtime();
+            final int idx = only ? wallIndex % total : WallShuffle.of(total, wallIndex / total)[wallIndex % total];
+            final String fallback = "wallpapers/" + wallpapers[idx % wallpapers.length];
             // 1. what is on the device now, at once: the owner's photo, the hosted one already kept, else the bundled one
             Bitmap bm = null;
             java.io.File f = null;
@@ -3509,6 +3762,11 @@ public class MainActivity extends Activity {
         root.removeView(wallFront);
         root.addView(wallFront, 1, new FrameLayout.LayoutParams(-1, -1));
         wallFront.setImageBitmap(bm);
+        fullPhotoShown = true;
+        logFirstPhoto("full photo");
+        if (!sharpLogged) { sharpLogged = true; android.util.Log.i("UrTVHome", "resume to sharp photo: " + (SystemClock.elapsedRealtime() - resumeAt) + " ms"); }
+        final Bitmap forSmall = bm;
+        new Thread(() -> saveSmallPhoto(forSmall), "wall-small").start();
         wallFront.setAlpha(0f);
         final ImageView shown = wallFront;
         shown.animate().alpha(1f).setDuration(firstWallpaper ? 600 : 2000).withEndAction(() -> {
@@ -3717,12 +3975,38 @@ public class MainActivity extends Activity {
      * Our settings: the screensaver app's settings screen, behind «قفل الإعدادات» (@urtv), as the control center's tile and the remote's
      * Settings key ask for it. Without that app (or an old one without the screen) the key falls back to the TV's own settings.
      */
-    private void openOurSettings(boolean orTvSettings) {
-        Intent i = new Intent(Intent.ACTION_MAIN).setComponent(new ComponentName(SAVER_PKG, SAVER_PKG + ".SettingsActivity"));
+    /** 4.3.1 «المدينة»: the screensaver app's settings, which open its city chooser at once (the same chooser as its first row) */
+    private void openCity() {
+        Intent i = new Intent(Intent.ACTION_MAIN).setComponent(new ComponentName(SAVER_PKG, SAVER_PKG + ".SettingsActivity")).putExtra("pickCity", true);
+        if (getPackageManager().resolveActivity(i, 0) != null) guarded(ParentalPolicy.OUR_SETTINGS, null, S.t("المدينة"), () -> launch(i));
+        else openSaverInstall();   // 4.3.2: the second app is not here: «ثبّت الجزء الثاني», never nothing
+    }
+
+    /** 4.3.2 «ثبّت الجزء الثاني»: the screen that installs the screensaver app (the settings) when a TV has only the home (SaverInstallRule) */
+    void openSaverInstall() {
+        guarded(ParentalPolicy.OUR_SETTINGS, null, S.t("ثبّت الجزء الثاني"), () -> launch(new Intent(this, InstallSaverActivity.class)));
+    }
+
+    private void openOurSettings(boolean orTvSettings) { openOurSettings(orTvSettings, null); }
+
+    /**
+     * 4.3.1 «تلفزيونك»: the screensaver app's hub (markets, matches, games, settings): what the control center's row, the remote's Settings key and the
+     * clean home's button open now, so the games are one press away. {@code window}: "games" opens that window at once. A screensaver of 4.2 has no hub: its settings, as before.
+     */
+    private void openOurSettings(boolean orTvSettings, String window) {
+        Intent hub = new Intent(Intent.ACTION_MAIN).setComponent(new ComponentName(SAVER_PKG, SAVER_PKG + ".YourTvHubActivity"));
+        if (window != null) {   // 4.3.4: a fresh «تلفزيونك»: a screensaver task left open (its settings, its preview) came back as it was, and the games never opened
+            hub.putExtra("open", window);
+            hub.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK | Intent.FLAG_ACTIVITY_CLEAR_TASK);
+        }
+        Intent i = getPackageManager().resolveActivity(hub, 0) != null ? hub
+                : new Intent(Intent.ACTION_MAIN).setComponent(new ComponentName(SAVER_PKG, SAVER_PKG + ".SettingsActivity"));
         if (getPackageManager().resolveActivity(i, 0) != null) {
-            guarded(ParentalPolicy.OUR_SETTINGS, null, S.t("إعدادات تلفزيونك"), () -> launch(i));
+            guarded(ParentalPolicy.OUR_SETTINGS, null, S.t("تلفزيونك"), () -> launch(i));
         } else if (orTvSettings) {
             launchGuarded(ParentalPolicy.REMOTE_SETTINGS, new Intent(Settings.ACTION_SETTINGS), "إعدادات التلفزيون");
+        } else {
+            openSaverInstall();   // 4.3.2: «تلفزيونك», the clean home's button, the pill: the second app is missing, so it is offered, never nothing
         }
     }
 
@@ -3834,7 +4118,7 @@ public class MainActivity extends Activity {
             }
             return true;
         }
-        if (edit != null && editKey(e)) return true;   // «تعديل المفضلة»: every key but the volume and power ones is ours
+        if (edit != null && editKey(e)) return true;   // «تعديل المفضلة»: the keys it uses (FavEdit.owns); the rest go on
         if (appsEdit != null && appsEditKey(e)) return true;   // «تعديل التطبيقات»: the same
         // the Menu key on an app: its options (the long OK's box); anywhere else the Inputs dropdown, as before
         if (e.getKeyCode() == KeyEvent.KEYCODE_MENU && e.getAction() == KeyEvent.ACTION_UP && edit == null && appsEdit == null
@@ -3844,7 +4128,7 @@ public class MainActivity extends Activity {
             showAppMenu(f, ((App) f.getTag()).pkg, dockCards.contains(f));
             return true;
         }
-        if (e.getKeyCode() == KeyEvent.KEYCODE_MENU && e.getAction() == KeyEvent.ACTION_UP && !pills.isEmpty()) {
+        if (e.getKeyCode() == KeyEvent.KEYCODE_MENU && e.getAction() == KeyEvent.ACTION_UP && edit == null && appsEdit == null && !pills.isEmpty()) {   // 4.3.4 review F2: not over an edit mode
             showInputs(pills.get(0), ParentalPolicy.MENU_KEY);
             return true;
         }
@@ -3886,7 +4170,7 @@ public class MainActivity extends Activity {
     private boolean backExitTakes(KeyEvent e) {
         int r;
         if (e.getAction() == KeyEvent.ACTION_DOWN && e.getRepeatCount() == 0) {
-            String mode = BackExit.fromFragment(ConfigSnapshot.read(this).fragment);
+            String mode = BackExit.fromFragment(ConfigSnapshot.lastFragment(this));   // 4.3.4 follow-up: never a query to the screensaver on a key (the UI thread)
             boolean scrolled = scroll.getScrollY() > 0 && !dockCards.isEmpty();
             backGuarded = BackExit.guards(mode, isDefaultHome(), scrolled);
             if (!backGuarded) return false;

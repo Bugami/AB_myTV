@@ -76,7 +76,7 @@
     transform:scale(1.03);   /* edges stay covered while it settles */
   }
   /* each photo's darkness as a plain black layer: same look as filter:brightness, nothing to recompute */
-  .photo::after{content:'';position:absolute;inset:0;background:#000;opacity:calc(1 - (1 - var(--dim,.05)) * (1 - var(--walldim,0)))}   /* «تعتيم الخلفية»: 0 leaves the photo's own dimming exactly as it was */
+  .photo::after{content:'';position:absolute;inset:0;background:#000;opacity:calc(1 - (1 - var(--pdim,0)) * (1 - var(--walldim,0)))}   /* «تعتيم الخلفية»: 0 leaves the photo's own dimming exactly as it was */
   .veil{
     position:fixed;inset:0;z-index:1;
     background:
@@ -276,6 +276,9 @@
   .week li.alb .af{position:relative;width:100%;height:calc(24vh*var(--z,1));border-radius:1.4vh;overflow:hidden;background:rgba(0,0,0,.3)}
   .week li.alb img{position:absolute;inset:0;width:100%;height:100%;object-fit:contain;opacity:0;transition:opacity 1s ease}
   .week li.alb img.on{opacity:1}
+  .week li.alb.fill img{object-fit:cover;object-position:50% 33%}   /* «تعبئة»: the card is filled, the top third kept so the faces stay in */
+  .week li.alb.tall .af{height:calc(46vh*var(--z,1))}   /* «طويل»: about twice the height; fitCards() steps the card's zoom down where that does not fit */
+  .week.notitle .hd{display:none}
   .week li.alb .ac{font-size:.74em;color:#B9AE96;margin-top:.6vh;min-height:1.3em;line-height:1.3}
   .week li.alb.none{color:#B9AE96;line-height:1.7;padding:1vh 0}
   .week li.yr{display:block;white-space:normal;border-bottom:none;padding:.3vh 0 0;text-align:center}
@@ -517,6 +520,14 @@
   .mblock .big > span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap;max-width:100%;
     padding-bottom:.3em;margin-bottom:-.3em;    /* room for the dots under ي, ج… */
     padding-inline:.15em;margin-inline:-.15em;max-width:calc(100% + .3em)}  /* and for a final ر or ن past the ends */
+  /* 4.3.3 (the owner, a user report): the strip never moved for the prayer or the occasion, only as the slot turned (a game in a week with its date under
+     it, one under way, two, none, the weather). The slot's row is one box now, as tall as the clubs' line and one line under it (no taller
+     than the strip already is, so the screen with nothing in it stays as it was); each item hangs from its top, a second small line
+     below it in the room under the strip, its lines one each (cut with «…», as the clubs already are), a score under way a size smaller. */
+  #match-row{height:calc(clamp(22px,2vw,42px)*1.1 + .85vh + clamp(11px,.88vw,17px)*1.4);align-items:flex-start}
+  .p-match .sub{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+  .mblock.lvb .big{font-size:clamp(26px,2.6vw,54px)}
+  .mblock.lvb .sub{font-size:clamp(14px,1.2vw,25px)}
   .none-week{font-size:clamp(26px,2.5vw,54px);font-weight:700;font-family:'ThmanyahDisplay','Thmanyah',serif;color:#A79C85}
 
   /* A new photo settles in over a minute, then holds still: an endless drift kept the TV redrawing
@@ -699,9 +710,15 @@
      the verse and the hadith in one wide card under them, as on the first version of this home */
   html.ab #fb{--k:1.15}
   html.ab #fb h3{font-size:calc(var(--u)*32)}
-  html.ab #fb-wx,html.ab #fb-pr{top:calc(var(--u)*(var(--fp,156) + 44));height:calc(var(--u)*(524 - 44 - var(--fp,156)));inset-inline-start:auto}
-  html.ab #fb-wx{inset-inline-end:calc(var(--u)*120);width:calc(var(--u)*400)}
-  html.ab #fb-pr{inset-inline-end:calc(var(--u)*544);width:calc(var(--u)*460)}
+  html.ab #fb-pr{top:calc(var(--u)*(var(--fp,156) + 44));height:calc(var(--u)*(524 - 44 - var(--fp,156)));inset-inline-start:auto;inset-inline-end:calc(var(--u)*120);width:calc(var(--u)*480)}
+  /* the weather: short, on the clock's line just before it (--cl, --cy: fbClockAt) */
+  html.ab #fb-wx{inset-inline-start:calc(var(--u)*(1920 - var(--cl,1400) + 28));inset-inline-end:auto;width:auto;top:calc(var(--u)*(var(--cy,150) - 50));height:calc(var(--u)*100)}
+  html.ab #fb-wx h3{display:none}
+  html.ab #fb-wx .fbc{background:none;border:none;box-shadow:none;padding:0;height:100%;-webkit-backdrop-filter:none;backdrop-filter:none}
+  html.ab .fwq{display:flex;align-items:center;gap:calc(var(--u)*14);height:100%;white-space:nowrap}
+  html.ab .fwq .fwi{display:inline-flex;width:calc(var(--u)*64);height:calc(var(--u)*64)}
+  html.ab .fwq .fwi svg{width:100%;height:100%}
+  html.ab .fwq b{font-size:calc(var(--u)*58);font-weight:300;line-height:1;text-shadow:0 2px 6px rgba(0,0,0,.5)}
   html.ab #fb-mt{inset-inline:calc(var(--u)*120);width:auto;top:calc(var(--u)*544);height:calc(var(--u)*216)}
   html.ab #fb-mt h3{display:none}
   html.ab #fb-mt-c{padding:calc(var(--u)*16) calc(var(--u)*24)}
@@ -711,14 +728,18 @@
   html.ab .fqt{font-size:calc(var(--u)*36);line-height:1.5;-webkit-line-clamp:2}
   html.ab .fqt .qt{font-size:1.1em;line-height:1.45}
   html.ab .fqs{font-size:calc(var(--u)*21)}
+  html.ab .fqe{font-size:calc(var(--u)*24);line-height:1.6;color:rgba(255,253,246,.86);white-space:normal}
   /* ---- «المباريات» (#matchpage=1): the light look, sand paper and white cards, a green ring for the focus */
   html.mpage .stage,html.mpage .photo,html.mpage .veil,html.mpage .grain,html.mpage .top-veil,html.mpage .bottom-veil,html.mpage .dimmer,html.mpage #credit,html.mpage .adbar{display:none}
   html.mpage,html.mpage body{background:#F4F2EC}
   #mp,#mp-detail{--fi:#1B1F1D;--fs:#5E635F;--fgr:#1B8354;--fam:#8A5600;--fring:#1B8354;--fln:#E4E1D8;--fbg:#fff;--chip:#fff;--rowf:#EEF6F1;--dlg:#F7F6F1;--btn:#fff;--pri:#21915F;--veil:rgba(244,242,236,.72);--shd:rgba(40,36,24,.18)}
   #mp{position:fixed;inset:0;padding:calc(var(--u)*64) calc(var(--u)*120) calc(var(--u)*56);color:var(--fi);display:flex;flex-direction:column;font-size:calc(var(--u)*28)}
-  #mp header{display:flex;justify-content:space-between;align-items:baseline}
+  #mp header{display:flex;justify-content:space-between;align-items:baseline;gap:calc(var(--u)*24);flex-wrap:wrap}   /* 4.3.2: the source line never touches the title */
   #mp h1{font-size:calc(var(--u)*64);font-weight:700}
   #mp-age{color:var(--fs);font-size:calc(var(--u)*24)}
+  #mp-teams{font:inherit;font-size:calc(var(--u)*26);color:var(--fg);background:transparent;border:calc(var(--u)*2) solid var(--fgr);border-radius:calc(var(--u)*30);padding:calc(var(--u)*6) calc(var(--u)*30);margin-inline:calc(var(--u)*24);margin-inline-start:auto}
+  #mp-teams.f{background:var(--fg);color:var(--bg)}
+  #mp header #mp-age{margin-inline-end:auto}
   #mp-days{list-style:none;display:flex;gap:calc(var(--u)*8);border-bottom:1px solid var(--fln);margin-top:calc(var(--u)*24)}
   #mp-days li{padding:calc(var(--u)*16) calc(var(--u)*24);color:var(--fs);border-bottom:calc(var(--u)*4) solid transparent;border-radius:calc(var(--u)*12) calc(var(--u)*12) 0 0;white-space:nowrap}
   #mp-days li.on{color:var(--fgr);font-weight:700;border-bottom-color:var(--fgr)}
@@ -905,6 +926,30 @@ html.lowram .photo.settle, html.lowram .week ul.flip li, html.lowram .mrow.flip 
 </main>
 
 <script>
+// 4.4 (a black-video report): a page left behind another app (a WebView we did not free, or a TV that keeps it) must not keep working for
+// hours: while the page is hidden every interval's work is skipped (the clock, the album, the panels, the photos, saveSnap, the fetches);
+// back in view, the clock and the panels catch up at once. The timers stay, so nothing has to be started again.
+// Object.fromEntries is Chrome 73: on WebView 66-72 (Android 9 TVs) and Tizen the first call stopped the whole script (report rows 140, 644, 707, 711, 762...)
+if (!Object.fromEntries) Object.fromEntries = function(it){ const o = {}; for(const e of it) o[e[0]] = e[1]; return o; };
+let PAGE_SKIPPED = false, PAGE_FULL = false;   // PAGE_FULL: the full screensaver (boot) runs, not the home's cards or a page of its own
+(function(){
+  const real = window.setInterval.bind(window);
+  window.setInterval = function(fn, ms, ...args){
+    return real(function(){
+      if(document.hidden){ PAGE_SKIPPED = true; return; }
+      return typeof fn === 'function' ? fn.apply(this, args) : undefined;
+    }, ms);
+  };
+  document.addEventListener('visibilitychange', () => {
+    if(document.hidden || !PAGE_SKIPPED) return;
+    PAGE_SKIPPED = false;
+    try { if(typeof tickClock === 'function') tickClock(); } catch(e){}
+    try { if(PAGE_FULL && typeof tickDates === 'function') tickDates(); } catch(e){}   // the dates and the night only where boot() runs them (review F5: the national day's colours)
+    try { if(typeof tickPrayer === 'function') tickPrayer(); } catch(e){}
+    try { if(PAGE_FULL && typeof applyNight === 'function') applyNight(); } catch(e){}
+    try { if(typeof renderPanel === 'function') renderPanel(false); } catch(e){}
+  });
+})();
 // daily background: one photo per Riyadh day, deterministic
 const BGS = [
 __BG_SET__
@@ -932,6 +977,8 @@ const CONFIG = {
   // whole leagues: #leagues=Saudi-Arabian Pro League,NBA; 4.3 a league of the settings' catalogue by its id: id4719, its name in
   // #lgn=4719~name|… (the settings' language). At most 8: a catalogue league is asked of TheSportsDB itself (2 requests every 30 minutes)
   leagues: _list('leagues').filter(x => /^[A-Za-z0-9 \-]{2,40}$/.test(x) || /^id\d{1,6}$/.test(x)).slice(0, 8),
+  tourOff: _list('tourx').filter(x => /^\d{1,6}$/.test(x)),
+  tour: _Q.get('tour') === '1',   // «البطولات الكبرى»: leagues/tournaments.json
   leagueNames: Object.fromEntries((_Q.get('lgn') || '').split('|').map(x => x.split('~')).filter(x => x.length === 2 && /^\d{1,6}$/.test(x[0]) && x[1].trim())
     .map(x => [x[0], x[1].trim().slice(0, 60)])),
   // other sports beside the teams' games: #events=f1,ufc,boxing (default none)
@@ -966,10 +1013,12 @@ const CONFIG = {
   photoMinutes: (m => [0.5,1,5,10,15,30,60].includes(m) ? m : 30)(_num('photos', 30)),
   // the owner's own photos («صوري»): #own=how many
   own: Math.max(0, Math.min(50, Math.floor(_num('own', 0)))),
-  albumMs: _Q.get('albummode') === 'minute' ? 60000 : 4000,   // «ألبوم الصور»: a photo each minute, or a crossfade every 4 s
+  albumMs: _Q.get('albummode') === 'minute' ? 60000 : _Q.get('albummode') === 'ten' ? 10000 : 4000,   // «ألبوم الصور»: a photo each minute, every 10 s, or a crossfade every 4 s
+  clear: _Q.get('clear') === '1',   // «نص أوضح»: the greys turn to the full ink
+  albumFill: _Q.get('albumfit') === 'fill', albumTall: _Q.get('albumsize') === 'tall', albumTitle: _Q.get('albumtitle') !== '0',   // fill (cover, the top third kept) or fit; a taller photo; the title above it
   albumDate: _Q.get('albumdate') !== '0',
   wallDim: Math.max(0, Math.min(90, parseInt(_Q.get('walldim'), 10) || 0)),   // «تعتيم الخلفية» (0..90 %), more black over the photo
-  ownMode: _Q.get('ownmode') === 'only' ? 'only' : 'mix',
+  ownMode: _Q.get('ownmode') === 'only' ? 'only' : _Q.get('ownmode') === 'album' ? 'album' : 'mix',   // album: the photos are the album card's alone, out of the rotation
   // the photo packs («صور شاشة التوقف»): #packs=id:count,id:count
   // and #ours=0 when our own set is off (the app sends that only while a pack gives the screen something else)
   packs: window.UrtvNative ? (_Q.get('packs') || '').split(',').map(x => x.split(':')).filter(x => /^[a-z][a-z0-9-]{1,30}$/.test(x[0]) && +x[1] >= 1).map(x => [x[0], Math.min(200, Math.floor(+x[1]))]).slice(0, 12) : [],
@@ -1096,6 +1145,14 @@ const USES = k => ((CONFIG.football || CONFIG.matchPage) && (k === 'matches' || 
 // The panels' snapshot is keyed by the link without the settings that only change how things look
 // size, the strips, the photo timing): changing one of those offline must not lose the games already on screen. What changes the words or
 // the markup inside the saved panels (the teams, leagues, digits, slot, markets, their style and switch…) stays in the key.
+// «نص أوضح» (#clear=1): the grey words and numbers take the full ink (white; the dark ink on the light football and markets pages). The sheet's greys are rewritten once, here,
+// before anything shows: its text colours (not a border or a fill) and the secondary-text tokens (--dim, --fs); the gold, the green and the red stay as they are.
+if(CONFIG.clear){
+  const st = document.querySelector('style'), dark = '#FFFFFF', ink = '#1B1F1D';
+  if(st) st.textContent = st.textContent
+    .replace(/(--fs:)(?:#4B514D|#5E635F)/g, '$1' + ink).replace(/(--fs:)(?:rgba\(255,255,255,\.74\)|#DADCE0)/g, '$1' + dark)
+    .replace(/(--dim:)#C3B8A2/g, '$1' + dark).replace(/(^|[^-\w])(color:)#(?:B9AE96|A79C85|9C9279|8F8670|CFC5AD|D8CDB6|E6DCC4|9FB8A8)\b/gi, '$1$2' + dark);
+}
 const SNAP_LOOK = ['citynote', 'cardstyle', 'panel', 'panel2', 'week', 'clocksize', 'adhanbar', 'yearstrip', 'national', 'photos', 'adj', 'own', 'ownmode', 'packs', 'ours', 'gap'];
 function snapLink(){
   return location.hash.replace(/^#/, '').split('&').filter(kv => kv && !SNAP_LOOK.includes(kv.split('=')[0])).join('&');
@@ -1196,7 +1253,7 @@ function nationalNow(){
   const p = riyadhParts();
   for(const e of NATIONAL){
     const diff = Math.round((Date.UTC(p.y, p.mo-1, p.d) - Date.UTC(p.y, e.mo-1, e.d)) / 86400000);
-    if(Math.abs(diff) <= 2) return {...e, today: diff === 0, n: p.y - e.since};
+    if(Math.abs(diff) <= 2) return Object.assign({}, e, {today: diff === 0, n: p.y - e.since});
   }
   return null;
 }
@@ -2053,13 +2110,15 @@ function gameBlock(ev, now, big){
        + `<div class="sub">${sub}</div>`
        + `</div>`;
 }
+// a game once: by id, or by day and clubs
+const evKey = ev => ev.dateEvent && ev.idHomeTeam && ev.idAwayTeam ? ev.dateEvent + '|' + ev.idHomeTeam + '|' + ev.idAwayTeam : String(ev.idEvent);
 // -> {t, html} or null. t (kick-off) puts a league's games and the teams' in one time order.
 function matchSlot(id, now, shown){
   const lg = leagueMap();
   const done = resultsFor(id, lg).filter(ev => finishedRecently(ev, now)).sort((a,b)=>toDate(b)-toDate(a))[0];
   if(done){
     if(shown.has(done.idEvent)) return null;          // both teams in the same game
-    shown.add(done.idEvent);
+    shown.add(done.idEvent); shown.add(evKey(done));
     return {t: toDate(done).getTime(), r: 0, html: resultBlock(done)};
   }
   const next = teamNext(id, lg).filter(e => e && e.idEvent && !finishedRecently(e, now));
@@ -2067,7 +2126,7 @@ function matchSlot(id, now, shown){
   if(!ev || shown.has(ev.idEvent)) return null;
   const html = gameBlock(ev, now);
   if(!html) return null;
-  shown.add(ev.idEvent);
+  shown.add(ev.idEvent); shown.add(evKey(ev));
   return {t: toDate(ev).getTime(), r: gameRank(ev, now), html};
 }
 
@@ -2080,7 +2139,7 @@ const LEAGUE_BASE = 'https://raw.githubusercontent.com/tshi-dev/UrTV/data-league
 const LEAGUE_LIVE_MAX = 6;
 const leagueSlug = n => String(n).toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '');   // team_ids.slug()
 let LEAGUE_DATA = (()=>{ try{ return JSON.parse(localStorage.getItem('leagueData') || '{}') || {}; }catch(e){ return {}; } })();   // name -> its file
-const STALE_ASK_H = 6, STALE_ASKED = new Set();   // a past game with no result: asked for once, 6 h after its kick-off
+const STALE_RETRY_MS = 10 * 60000, STALE_ASKED = {};   // a past game with no result: asked for as soon as it is over, again every 10 min until it has one (the league's file only every 6 h)
 let LIVE_PATCH = {};   // idEvent -> {at, ev}: lookupevent's newer word on a game, used while newer than the league's file
 const catId = name => (/^id(\d{1,6})$/.exec(name) || [])[1];   // a catalogue league: its TheSportsDB id
 // 4.3 a catalogue league (#leagues=id…): its next and last games from TheSportsDB, one request after the other (step: the queue's
@@ -2105,7 +2164,7 @@ async function loadCatalogueLeague(name, step){
 // the files at once; the catalogue's leagues once ready (the teams asked: one queue to the sports server)
 async function loadLeagues(step, ready){
   let got = 0;
-  Object.keys(LEAGUE_DATA).forEach(k => { if(!CONFIG.leagues.includes(k)) delete LEAGUE_DATA[k]; });   // a league no longer picked: its copy goes
+  Object.keys(LEAGUE_DATA).forEach(k => { if(!CONFIG.leagues.includes(k) && !(CONFIG.tour && k === 'tournaments')) delete LEAGUE_DATA[k]; });   // a league no longer picked: its copy goes
   const cat = (async () => { await ready; for(const name of CONFIG.leagues.filter(catId)) got += await loadCatalogueLeague(name, step); })();
   await Promise.all([cat, ...CONFIG.leagues.filter(n => !catId(n)).map(async name => {
     try{
@@ -2115,21 +2174,27 @@ async function loadLeagues(step, ready){
       if(j && Array.isArray(j.events)){ LEAGUE_DATA[name] = {updated: j.updated, events: j.events}; got++; }
     }catch(e){}
   })]);
+  if(CONFIG.tour) try{
+    const r = await fetchT(LEAGUE_BASE + 'tournaments.json', 12000), j = r.ok && await r.json();
+    if(j && Array.isArray(j.events)){ LEAGUE_DATA.tournaments = {updated: j.updated, events: j.events, names: j.names || {}}; got++; }
+  }catch(e){}
   try{ localStorage.setItem('leagueData', JSON.stringify(LEAGUE_DATA)); }catch(e){}
   return got;
 }
 // every game of the followed leagues, once each
 function leagueGames(){
   const seen = new Set(), out = [];
-  CONFIG.leagues.forEach(name => {
-    const d = LEAGUE_DATA[name];
-    if(!d) return;
+  CONFIG.leagues.concat(CONFIG.tour ? ['tournaments'] : []).forEach(name => {
+    const d = LEAGUE_DATA[name], tour = name === 'tournaments';
+    if(!d || (tour && Date.now() - Date.parse(d.updated) > 36 * 3600000)) return;   // older than 36 h: nothing
     const at = Date.parse(d.updated) || 0;
     (d.events || []).forEach(ev => {
-      if(!ev || !ev.idEvent || seen.has(ev.idEvent) || isNaN(toDate(ev))) return;
+      if(!ev || !ev.idEvent || seen.has(ev.idEvent) || isNaN(toDate(ev)) || (tour && CONFIG.tourOff.includes(String(ev.idLeague)))) return;
       seen.add(ev.idEvent);
+      if(tour && d.names && d.names[ev.idLeague] && !CONFIG.leagueNames[ev.idLeague]) CONFIG.leagueNames[ev.idLeague] = d.names[ev.idLeague];
       const p = LIVE_PATCH[ev.idEvent];
-      out.push(p && p.at > at ? Object.assign({}, ev, p.ev) : ev);
+      const e = p && p.at > at ? Object.assign({}, ev, p.ev) : ev;
+      out.push(tour ? Object.assign({}, e, {tour: 1}) : e);
     });
   });
   return out;
@@ -2137,7 +2202,7 @@ function leagueGames(){
 // The league's games the screen shows: a result of the last day, a game under way, a game of the coming week.
 // -> [{t, ev, done}] in time order; shown holds the ids already taken by a followed team, so no game appears twice.
 function leagueShow(now, shown){
-  return leagueGames().filter(ev => !calledOff(ev) && !shown.has(ev.idEvent)).map(ev => {
+  return leagueGames().filter(ev => !calledOff(ev) && !shown.has(ev.idEvent) && !shown.has(evKey(ev))).map(ev => {
     const done = finishedRecently(ev, now);
     const html = done ? resultBlock(ev) : FINAL.includes((ev.strStatus || '').toUpperCase()) ? '' : gameBlock(ev, now);
     return html ? {t: toDate(ev).getTime(), r: gameRank(ev, now), ev, done, html} : null;
@@ -2168,9 +2233,9 @@ const loadLive = guarded('live', async function(){
     }catch(e){ return null; }
   };
   const theirs = CONFIG.leagues.length ? leagueGames().filter(ev => live(ev) && !own.has(ev.idEvent)).slice(0, LEAGUE_LIVE_MAX) : [];
-  // a game 6 h past kick-off with no result: ask once
-  const stale = matchEvents().filter(ev => !STALE_ASKED.has(ev.idEvent) && now - toDate(ev).getTime() > STALE_ASK_H * 3600000 && pendingResult(ev, now)).slice(0, LEAGUE_LIVE_MAX);
-  stale.forEach(ev => STALE_ASKED.add(ev.idEvent));
+  // a game over with no result yet: ask now, and again every 10 min
+  const stale = matchEvents().filter(ev => now - (STALE_ASKED[ev.idEvent] || 0) > STALE_RETRY_MS && pendingResult(ev, now)).slice(0, LEAGUE_LIVE_MAX);
+  stale.forEach(ev => STALE_ASKED[ev.idEvent] = now);
   const jobs = [   // one lookup at a time, a pause between
     ...Object.entries(MATCHES).map(([id, ev]) => async () => {
       if(!live(ev)) return;
@@ -2380,13 +2445,12 @@ function renderMatches(turn){
 // the row steps down in size until every game fits
 // form (only then); still too long, renderMatches shows the two games one to a page
 // resort for a single game. Both games keep one size.
-const TEAM_SHORT = {
+const TEAM_SHORT = Object.assign({
   'مانشستر سيتي':'السيتي', 'مانشستر يونايتد':'اليونايتد', 'ريال مدريد':'الريال', 'أتلتيكو مدريد':'أتلتيكو',
   'باريس سان جيرمان':'باريس', 'بايرن ميونخ':'بايرن', 'بوروسيا دورتموند':'دورتموند', 'بوروسيا مونشنغلادباخ':'مونشنغلادباخ',
   'باير ليفركوزن':'ليفركوزن', 'آينتراخت فرانكفورت':'فرانكفورت', 'نوتنغهام فورست':'فورست', 'كريستال بالاس':'بالاس',
   'وولفرهامبتون':'وولفز', 'سبورتينغ لشبونة':'سبورتينغ', 'لوس أنجلوس جالاكسي':'جالاكسي', 'البنك الأهلي المصري':'البنك الأهلي',
-  ...__TEAMS_SHORT__,   // NBA and NFL: the nickname without the city («ليكرز»), made by src/build.py from teams.json
-};
+}, __TEAMS_SHORT__);   // NBA and NFL: the nickname without the city («ليكرز»), made by src/build.py from teams.json
 const FIT_STEPS = [1, .92, .85, .78, .72];
 const FIT_RANGE = document.createRange();
 function fits(sp){   // to the fraction of a pixel: scrollWidth rounds, and a name short by 0.4 px still got «…»
@@ -3113,7 +3177,7 @@ function renderCard(card, animate, keepSize){
   if(!keepSize){ card.base = rows.length; card.len0 = card.len || 0; }   // what full size holds: the rows of a page, the length of the text
   if(P === 'matches'){ fillCrests(ul); if(wrote){ shortenRows(ul); fitLive(ul); } }
   fitQuote(ul);
-  if(CONFIG.tafsir) fitTafsir(ul);
+  if(CONFIG.tafsir || CONFIG.ab) fitTafsir(ul);
   ul.classList.remove('flip');
   if(animate){ void ul.offsetWidth; ul.classList.add('flip'); }
 }
@@ -3220,7 +3284,8 @@ function albumCard(card){
   const a = card.alb || (card.alb = {i: Math.floor(Math.random() * CONFIG.own), t: 0});
   if(!a.t) a.t = setInterval(() => albumNext(card), CONFIG.albumMs);
   ALBUM_READY.then(() => setTimeout(() => albumNext(card, true), 0));   // the first photo once the dates are in and the markup is too
-  return '<li class="alb"><div class="af"><img alt=""><img alt=""></div><div class="ac"></div></li>';
+  card.el.classList.toggle('notitle', !CONFIG.albumTitle);   // «العنوان»: off hides «ألبوم صوري» above the photo
+  return `<li class="alb${CONFIG.albumFill ? ' fill' : ''}${CONFIG.albumTall ? ' tall' : ''}"><div class="af"><img alt=""><img alt=""></div><div class="ac"></div></li>`;
 }
 function albumNext(card, first){
   const box = card.ul.querySelector('.alb .af');
@@ -3476,13 +3541,14 @@ function hourlyRows(){
 // every followed team's games this week, plus results from the last day
 function matchEvents(){
   const seen = new Set(), evs = [], lg = leagueMap();
+  const take = ev => ev && ev.idEvent && !seen.has(ev.idEvent) && !seen.has(evKey(ev)) && seen.add(ev.idEvent) && seen.add(evKey(ev));
   CONFIG.teamIds.forEach(id => {
     const next = NEXT_LIST[id] || (MATCHES[id] ? [MATCHES[id]] : []);
-    next.forEach(ev => { if(ev && ev.idEvent && !seen.has(ev.idEvent)){ seen.add(ev.idEvent); const e = fresher(MATCHES[id] && MATCHES[id].idEvent === ev.idEvent ? MATCHES[id] : ev, lg); if(!calledOff(e)) evs.push(e); } });
-    resultsFor(id, lg).forEach(ev => { if(!seen.has(ev.idEvent)){ seen.add(ev.idEvent); if(!calledOff(ev)) evs.push(ev); } });
+    next.forEach(ev => { if(take(ev)){ const e = fresher(MATCHES[id] && MATCHES[id].idEvent === ev.idEvent ? MATCHES[id] : ev, lg); if(!calledOff(e)) evs.push(e); } });
+    resultsFor(id, lg).forEach(ev => { if(take(ev) && !calledOff(ev)) evs.push(ev); });
   });
   if(CONFIG.leagues.length) leagueGames().forEach(ev => {   // after the teams': a game both follow is the team's copy
-    if(!seen.has(ev.idEvent) && !calledOff(ev)){ seen.add(ev.idEvent); evs.push(ev); }
+    if(!calledOff(ev) && take(ev)) evs.push(ev);
   });
   return evs;
 }
@@ -3495,11 +3561,11 @@ function matchRows(card){
   const smart = card && card.kind === 'smart';
   if(smart){ const ids = new Set(focusGames(now).map(ev => ev.idEvent)); evs = evs.filter(ev => ids.has(ev.idEvent)); }   // only the game that brought the smart card here
   const others = smart ? [] : eventRows(now);
-  const shown = evs.map(ev => ({ev, t: toDate(ev).getTime(), r: gameRank(ev, now)}))
+  const shown = evs.map(ev => ({ev, t: toDate(ev).getTime(), r: gameRank(ev, now) + (ev.tour ? 100 : 0)}))
     .filter(x => finishedRecently(x.ev, now) || pendingResult(x.ev, now)
       || (now < x.t + durMs(x.ev) && !FINAL.includes((x.ev.strStatus || '').toUpperCase())
           && x.t - now <= CONFIG.weekWindowDays * 86400000))
-    .sort(byRank);
+    .sort(byRank).filter((x, i, a) => !x.ev.tour || a.slice(0, i).filter(y => y.ev.tour).length < 3);
   // a club with no crest keeps a crest-wide empty space, but only in a card where other rows have crests
   // a card with no crest at all is as it was
   const anyCrest = shown.some(x => crestImg(x.ev, 'Home') || crestImg(x.ev, 'Away'));
@@ -3518,7 +3584,7 @@ function matchRows(card){
       const dateEl = date ? `<i class="mwhen" data-s="${esc(matchWhenShort(d, now, done))}">${date}</i>` : '';
       const club = (id, name, home) => `<span class="tm">${home ? '' : crestOrGap(ev, 'Away')}<span class="nm">${esc(teamAr(name, id))}</span>${home ? crestOrGap(ev, 'Home') : ''}</span>`;
       return {t, r, html: `<li class="mg"><span class="mr">${club(ev.idHomeTeam, ev.strHomeTeam, true)} ${mid} ${club(ev.idAwayTeam, ev.strAwayTeam, false)} ${dateEl} <span class="dt">${when}</span></span></li>`};
-    }), ...others.map(o => ({...o, r: o.t <= now ? 1 : 2}))].sort(byRank).map(x => x.html);
+    }), ...others.map(o => (Object.assign({}, o, {r: o.t <= now ? 1 : 2})))].sort(byRank).map(x => x.html);
 }
 
 // ---- «الأسهم»: the watchlist card. A Tadawul code
@@ -3529,8 +3595,12 @@ const TADAWUL = {   // Arabic short names of the 30 largest companies; any other
   '2350':'كيان', '4013':'الحبيب', '4190':'جرير', '7020':'موبايلي', '7030':'زين', '7203':'علم', '4030':'البحري',
   '1810':'سيرا', '8010':'التعاونية', '4300':'دار الأركان',
 };
+// 4.3.2 (GitHub #60): more codes people asked for, kept apart from TADAWUL (the home's markets page counts the 30 largest, MarketData.TADAWUL): a name here, and the symbol is in the price file CI keeps
+const TADAWUL_MORE = {
+    '4164':'النهدي', '4002':'المواساة', '4349':'إنماء ريت الفندقي', '4161':'بن داود', '4003':'إكسترا', '4004':'دله الصحية', '4005':'رعاية', '4001':'العثيم', '4007':'الحمادي', '4240':'الحكير', '2060':'التصنيع', '2250':'سيج', '2223':'لوبريف', '1111':'تداول', '1030':'السعودي للاستثمار',
+};
 const isSA = k => /^\d/.test(k);
-const stockName = k => isSA(k) ? (TADAWUL[k] || ar(k)) : k;
+const stockName = k => isSA(k) ? (TADAWUL[k] || TADAWUL_MORE[k] || ar(k)) : k;
 // The exchanges keep their own hours whatever the city
 const NY_CLOCK = new Intl.DateTimeFormat('en-US', {timeZone:'America/New_York', weekday:'short', hour:'2-digit', minute:'2-digit', hourCycle:'h23'});
 function marketOpen(sa, ms = Date.now()){
@@ -3594,7 +3664,7 @@ function fitTafsir(ul){
   const card = ul.closest('.week'), bar = document.querySelector('.bottom');
   const lines = () => Math.round(el.getBoundingClientRect().height / parseFloat(getComputedStyle(el).lineHeight));
   const crowded = () => { const c = card.getBoundingClientRect(); return c.height > .42 * innerHeight || c.bottom > bar.getBoundingClientRect().top - 4; };
-  for(let max = 3; max > 0; max--){
+  for(let max = CONFIG.ab ? 4 : 3; max > 0; max--){
     let n = words.length;
     el.textContent = full + (was ? '…' : '');
     while(lines() > max && n > 1){
@@ -3604,6 +3674,8 @@ function fitTafsir(ul){
     if(!crowded()) return;
   }
   el.remove();
+  const hd = ul.querySelector('li.hd2');   // Bugami/AB_myTV: no heading over nothing
+  if(hd) hd.remove();
 }
 // A card in a small place (the launcher's second or third) asks for a text no longer than card.maxLen
 // day's own, going on from it; none that short, the shortest.
@@ -3622,28 +3694,27 @@ function pickShort(list, at, len, card){
 }
 // The verse card's turn: the day as always, or with #versemin=3 the 3-minute slot of the clock
 const quoteTurn = () => CONFIG.verseMin ? Math.floor(Date.now() / (CONFIG.verseMin * 60000)) : riyadhDayNumber();
-// Bugami/AB_myTV: «الآية والحديث» both (the default) is the verse of the day and, under it, the hadith of the day: short verses
-// (VERSE_PAIR_WORDS) and short sayings of the Prophet from al-Bukhari and Muslim (hadith_short() in src/build.py)
-const HADITH_SHORT = __HADITH_SHORT__.map(i => HADITH[i]).filter(h => h && h.parts.some(p => p[0] === 'q')).map(h => ({
-  t: h.parts.find(p => p[0] === 'q')[1].split(/\s+/).join(' ').replace(/^[\s،,.]+|[\s،,.]+$/g, ''), s: h.source}));
-const VERSE_PAIR_WORDS = 20;
-const VERSES_SHORT = VERSES.filter(v => v.text.split(/\s+/).length <= VERSE_PAIR_WORDS);
-function quotePair(card){
-  const n = quoteTurn(), rows = [];
-  const saw = s => s.replace(/ﷺ/g, '<span class="saw">ﷺ</span>');
-  if(VERSES_SHORT.length){
-    const v = pickShort(VERSES_SHORT, n, x => x.text.length, card);
-    rows.push(`<li class="quote quran pair">${'<span class="orn">﴿</span>'}<span class="qt">${esc(v.text)}</span><span class="orn">﴾</span></li>`, `<li class="src">${esc(v.surah)} · ${ar(v.ayah)}</li>`);
+// Bugami/AB_myTV: one text at a time with what explains it, never a verse and a hadith together: a verse with «التفسير الميسر»
+// (only verses whose tafsir is whole, VERSES_T) or, on the other turns, a saying of the Prophet with its explanation from
+// HadeethEnc (SHARH, assets/shared/sharh.json through src/build.py; with none, verses only)
+const SHARH = __SHARH__;
+const VERSES_T = VERSES.filter(v => v.tafsir && !/…$/.test(v.tafsir));
+const VERSES_TS = VERSES_T.filter(v => v.text.split(/\s+/).length <= 20);   // short enough for the home's wide card
+const abHadithTurn = n => SHARH.length > 0 && (!VERSES_T.length || n % 2 === 1);
+function quoteExplained(card){
+  const n = quoteTurn(), half = SHARH.length && VERSES_T.length ? Math.floor(n / 2) : n;
+  if(!abHadithTurn(n)){
+    const v = pickShort(VERSES_T, half, x => x.text.length, card);
+    return {title:CONFIG.verseMin ? 'آية كريمة' : 'آية اليوم', rows:[`<li class="quote quran${quoteSize(v.text.length)}"><span class="orn">﴿</span><span class="qt">${esc(v.text)}</span><span class="orn">﴾</span></li>`,
+      `<li class="src">${esc(v.surah)} · ${ar(v.ayah)}</li>`, `<li class="hd2">التفسير الميسر</li>`, `<li class="tafsir">${esc(v.tafsir)}</li>`]};
   }
-  if(HADITH_SHORT.length){
-    const h = pickShort(HADITH_SHORT, n, x => x.t.length, card);
-    if(rows.length) rows.push(`<li class="hd2">${CONFIG.verseMin ? 'حديث شريف' : 'حديث اليوم'}</li>`);
-    rows.push(`<li class="quote hadith pair">قال رسول الله ${saw('\uFDFA')}: «${esc(h.t)}»</li>`, `<li class="src">${esc(h.s)}</li>`);
-  }
-  return {title: VERSES_SHORT.length ? (CONFIG.verseMin ? 'آية كريمة' : 'آية اليوم') : (CONFIG.verseMin ? 'حديث شريف' : 'حديث اليوم'), rows};
+  const h = pickShort(SHARH, half, x => x.t.length, card);
+  const saw = t => esc(t).replace(/ﷺ/g, '<span class="saw">ﷺ</span>');
+  return {title:CONFIG.verseMin ? 'حديث شريف' : 'حديث اليوم', rows:[`<li class="quote hadith${quoteSize(h.t.length)}">${saw(h.t)}</li>`,
+    `<li class="src">${esc(h.s)}</li>`, `<li class="hd2">الشرح</li>`, `<li class="tafsir">${saw(h.e)}</li>`]};
 }
 function quoteOfDay(card){
-  if(CONFIG.ab && CONFIG.verseKind === 'both' && !CONFIG.tafsir && (VERSES_SHORT.length || HADITH_SHORT.length)) return quotePair(card);
+  if(CONFIG.ab && (VERSES_T.length || SHARH.length)) return quoteExplained(card);
   const n = quoteTurn(), kind = CONFIG.verseKind, half = kind === 'both' ? Math.floor(n / 2) : n;
   if(VERSES.length && (kind === 'verse' || (kind === 'both' && n % 2 === 0))){
     const v = pickShort(VERSES, half, x => x.text.length, card);
@@ -3900,7 +3971,7 @@ function showBackground(url, b){
   const next = "url('" + url + "')";
   if(ph.style.backgroundImage === next) return;   // same photo: no reload, no new movement
   ph.style.backgroundImage = next;
-  ph.style.setProperty('--dim', (1 - (b.d || 0.95)).toFixed(2));
+  ph.style.setProperty('--pdim', (1 - (b.d || 0.95)).toFixed(2));   // --pdim, never --dim: --dim is a COLOUR on :root, and a colour read as an opacity is invalid, which means 1 (a solid black photo)
   ph.classList.remove('settle'); void ph.offsetWidth; ph.classList.add('settle');
   cardBlurLater(url);
   const cr = document.getElementById('credit');
@@ -3951,7 +4022,7 @@ function cardBlurNow(){
           g.drawImage(img, (W - dw) * .5, (H - dh) * .26, dw, dh);
           g.filter = 'none';
           patch();
-          g.fillStyle = `rgba(0,0,0,${document.querySelector('.photo').style.getPropertyValue('--dim') || .05})`;   // the photo's own darkness
+          g.fillStyle = `rgba(0,0,0,${document.querySelector('.photo').style.getPropertyValue('--pdim') || .05})`;   // the photo's own darkness
           g.fillRect(0, 0, W, H);
           const v = g.createLinearGradient(0, 0, 0, H);   // the vertical part of .veil, the part that reaches the card
           v.addColorStop(0, 'rgba(3,10,7,.62)'); v.addColorStop(.22, 'rgba(3,10,7,.30)'); v.addColorStop(.46, 'rgba(3,10,7,.12)');
@@ -4028,7 +4099,7 @@ function applyBackground(force){
     const slot = riyadhDayNumber() * (86400 / slotSec) + Math.floor((p.h * 3600 + p.mi * 60 + (p.s || 0)) / slotSec);
     if(slot === BG_SLOT && !force) return;
     BG_SLOT = slot; BG_TURN++;   // a photo of theirs still on its way for an earlier turn is dropped
-    const only = OWN_ONLY(), own = ownPhotos(), packs = only ? [] : packPhotos(), mine = own.concat(packs);   // theirs: their own photos, then the packs'
+    const only = OWN_ONLY(), own = CONFIG.ownMode === 'album' ? [] : ownPhotos(), packs = only ? [] : packPhotos(), mine = own.concat(packs);   // theirs: their own photos, then the packs'
     const set = !only && REMOTE_BGS.length ? photoSet(REMOTE_BGS.length).map(k => REMOTE_BGS[k]) : [];
     const local = BGS[slot % BGS.length];
     // what rotates: ours (the hosted set, else the bundled photos once the owner has some), then the owner's
@@ -4172,7 +4243,7 @@ function nowPlayingTick(){
 // files on data-leagues, the Saudi Pro League's when none is followed), the prayers are computed or Aladhan's, as everywhere on the page.
 // The launcher owns the focus (FootballFocus.java)
 const FB_W = {
-  weather:'الطقس', prayers:'أوقات الصلاة', today:'مباريات اليوم', quotes:'آية وحديث', upcoming:'المباريات القادمة', title:'المباريات', yours:'فرقك', none:'لا مباريات اليوم', noneTomorrow:'لا مباريات غدًا', noneYesterday:'لا مباريات أمس', noneDay:'لا مباريات', back:'رجوع',
+  weather:'الطقس', prayers:'أوقات الصلاة', today:'مباريات اليوم', quotes:'آية وحديث', upcoming:'المباريات القادمة', title:'المباريات', teams:'فرقي', yours:'فرقك', none:'لا مباريات اليوم', noneTomorrow:'لا مباريات غدًا', noneYesterday:'لا مباريات أمس', noneDay:'لا مباريات', back:'رجوع',
   feels:'المحسوسة', hum:'الرطوبة', wind:'الرياح', kmh:'%s كم/س', pct:'٪%s', live:'مباشر', ended:'انتهت', vs:'×',
   yesterday:'أمس', tday:'اليوم', tomorrow:'غدًا', g1:'مباراة واحدة', g2:'مباراتان', gFew:'%s مباريات', gMany:'%s مباراة',
   allOn:'كلها على %s', round:'الجولة %s', venue:'الملعب', channel:'القناة', withPrayer:'مع الصلاة', game:'المباراة',
@@ -4270,7 +4341,7 @@ function fbSentence(ev){
 }
 const fbStatus = (ev, now) => fbLive(ev, now) ? liveStatus(ev, fbClock(fbKick(ev))) : '';
 const fbMid = (ev, now) => (fbLive(ev, now) || fbDone(ev, now)) && fbScored(ev)
-  ? `<b class="fsc">${ar(+ev.intHomeScore)} - ${ar(+ev.intAwayScore)}</b>` : `<i class="fx">${FB_W.vs}</i>`;
+  ? `<b class="fsc">${ar(+ev.intHomeScore)} - ${ar(+ev.intAwayScore)}</b>` : `<i class="fx">${fbDone(ev, now) ? '' : FB_W.vs}</i>`;   // over with no score yet: «انتهت», no × (the score is asked for every 10 min)
 const fbTeam = (ev, side) => {
   const id = ev['id' + side + 'Team'];
   return `<span class="ftm${fbFollowed(id) ? ' me' : ''}">${crestImg(ev, side) || '<span class="crgap"></span>'}<span class="nm">${esc(nbName(teamAr(ev['str' + side + 'Team'], id)))}</span></span>`;
@@ -4330,6 +4401,17 @@ function fbWeatherHtml(){
     + `<span>${fbGlyph('drop')}<i>${FB_W.hum}</i><b>${v(w && w.hum, x => fw(FB_W.pct, ar(x)))}</b></span>`
     + `<span>${fbGlyph('wind')}<i>${FB_W.wind}</i><b>${v(w && w.wind, x => fw(FB_W.kmh, ar(x)))}</b></span></div>`;
 }
+// Bugami/AB_myTV: the weather short, beside the clock: the sky's picture and the temperature
+function fbShortWxHtml(){
+  const w = FB.wx, fresh = w && Date.now() - w.at < 3 * 3600000;
+  return `<div class="fwq"><span class="fwi">${fresh ? wxIcon(w.code, !w.day) : ''}</span><b>${fresh && typeof w.temp === 'number' ? ar(Math.round(w.temp)) + '°' : '—'}</b></div>`;
+}
+// where the launcher's clock is (1920 × 1080 px): the short weather sits on its line, just before it
+function fbClockAt(l, t, r, b){
+  const st = document.documentElement.style;
+  st.setProperty('--cl', Math.max(600, Math.min(1800, +l || 1400)) + '');
+  st.setProperty('--cy', Math.max(40, Math.min(400, ((+t || 90) + (+b || 210)) / 2)) + '');
+}
 function fbPrayersHtml(){
   if(!PRAYERS.length) return '<div class="fnone">—</div>';
   const p = riyadhParts(), mins = p.h * 60 + p.mi + p.s / 60;
@@ -4364,16 +4446,17 @@ function fbAllOn(list){   // «كلها على ثمانية» when every game ha
 // Bugami/AB_myTV: the wide card holds a verse and a hadith side by side instead of today's games; nothing opens from it
 const FB_QUOTES = CONFIG.ab;
 function fbQuotesHtml(){
-  const n = Math.floor(Date.now() / 60000), out = [];   // a new pair every minute
-  if(VERSES_SHORT.length){
-    const v = VERSES_SHORT[n % VERSES_SHORT.length];
-    out.push(`<div class="fq"><span class="fqw">قال الله تعالى</span><span class="fqt"><span class="orn">﴿</span><span class="qt">${esc(v.text)}</span><span class="orn">﴾</span></span><span class="fqs">${esc(v.surah)} · ${ar(v.ayah)}</span></div>`);
+  const n = Math.floor(Date.now() / 300000);   // a new one every five minutes, a verse and then a hadith when there are both
+  const half = SHARH.length && VERSES_TS.length ? Math.floor(n / 2) : n, saw = t => esc(t).replace(/ﷺ/g, '<span class="saw">ﷺ</span>');
+  if(!SHARH.length && !VERSES_TS.length) return '<div class="fnone">—</div>';
+  if(!abHadithTurn(n) && VERSES_TS.length){
+    const v = VERSES_TS[(half * 7) % VERSES_TS.length];
+    return `<div class="fqs2"><div class="fq"><span class="fqw">قال الله تعالى</span><span class="fqt"><span class="orn">﴿</span><span class="qt">${esc(v.text)}</span><span class="orn">﴾</span></span><span class="fqs">${esc(v.surah)} · ${ar(v.ayah)}</span></div>`
+      + `<div class="fq fqx"><span class="fqw">التفسير الميسر</span><span class="fqe">${esc(v.tafsir)}</span></div></div>`;
   }
-  if(HADITH_SHORT.length){
-    const h = HADITH_SHORT[(n * 7) % HADITH_SHORT.length];
-    out.push(`<div class="fq"><span class="fqw">قال رسول الله <span class="saw">\uFDFA</span></span><span class="fqt">«${esc(h.t)}»</span><span class="fqs">${esc(h.s)}</span></div>`);
-  }
-  return out.length ? `<div class="fqs2">${out.join('')}</div>` : '<div class="fnone">—</div>';
+  const h = SHARH[(half * 7) % SHARH.length];
+  return `<div class="fqs2"><div class="fq"><span class="fqw">حديث شريف</span><span class="fqt">${saw(h.t)}</span><span class="fqs">${esc(h.s)}</span></div>`
+    + `<div class="fq fqx"><span class="fqw">الشرح</span><span class="fqe">${saw(h.e)}</span></div></div>`;
 }
 // the lines a text takes (its line boxes, the clamped ones too)
 function textLines(e){
@@ -4388,12 +4471,17 @@ function fbFitQuotes(){
     e.style.fontSize = '';
     for(const px of [32, 29, 26]){ if(textLines(e) <= 2) break; e.style.fontSize = `calc(var(--u)*${px})`; }
   });
+  document.querySelectorAll('#fb-mt-c .fqe').forEach(e => {   // the explanation: a step smaller until it fits its column, never cut
+    e.style.fontSize = '';
+    const col = e.closest('.fq');
+    for(const px of [24, 22, 20, 18]){ e.style.fontSize = `calc(var(--u)*${px})`; if(col.scrollHeight <= col.clientHeight + 1) break; }
+  });
 }
 function fbRender(){
   const root = document.getElementById('fb');
   if(!root) return;
   if(FB_QUOTES){
-    setHTML(document.getElementById('fb-wx-c'), fbWeatherHtml());
+    setHTML(document.getElementById('fb-wx-c'), fbShortWxHtml());
     setHTML(document.getElementById('fb-pr-c'), fbPrayersHtml());
     setText(document.getElementById('fb-mt-n'), '');
     setHTML(document.getElementById('fb-mt-c'), fbQuotesHtml());
@@ -4494,7 +4582,7 @@ function bootFootball(){
 // ---- «المباريات»: a page of its own on the light look
 const MP = {day: '', picked: false, zone: 'rows', d: 1, l: 0, r: 0, detail: null, btn: 0, rows: [], leagues: [], days: [], note: ''};
 function mpGroups(){   // [{key, name, games}] of the chosen day: «فرقك», then each league in Prefs.LEAGUES' order
-  const games = fbGames().filter(ev => fbDayOf(fbKick(ev)) === MP.day && !(MP_MORE && !fbMine(ev) && MP_TOP_IDS.indexOf(String(ev.idLeague || '')) > 0)), mine = games.filter(fbMine);
+  const games = fbGames().filter(ev => fbDayOf(fbKick(ev)) === MP.day && !(!fbMine(ev) && (ev.tour || (MP_MORE && MP_TOP_IDS.indexOf(String(ev.idLeague || '')) > 0)))), mine = games.filter(fbMine);
   const by = {};
   games.forEach(ev => { const k = String(ev.idLeague || ev.strLeague || ''); (by[k] = by[k] || []).push(ev); });
   const keys = Object.keys(by).sort((a, b) => (FB_LEAGUE_ORDER.indexOf(a) + 1 || 99) - (FB_LEAGUE_ORDER.indexOf(b) + 1 || 99));
@@ -4504,17 +4592,22 @@ function mpGroups(){   // [{key, name, games}] of the chosen day: «فرقك», 
     const rest = by[k].filter(ev => !fbMine(ev)).sort((a, b) => fbKick(a) - fbKick(b));
     if(rest.length){ shown.add(k); out.push({key: k, name: fbRound(rest[0]), nameHtml: fbRoundHtml(rest[0]), side: leagueName(rest[0]) || fbRound(rest[0]), games: rest, count: by[k].length}); }
   });
-  const more = mpMore(shown);
+  const more = mpMore(shown);   // ONE section after the person's own rows: the tournaments and the top leagues not already shown
   if(more.length) out.push({key: 'more', name: FB_W.more, games: more, count: more.length, more: true});
+  else if(mpMoreDay() && !MATCHES_LOADED) out.push({key: 'more', name: FB_W.more, games: [], count: 0, more: true, loading: true});   // until a load answers, a line says so
   return out;
 }
-// «مباريات اليوم وبكرة»: the top leagues' games of today and tomorrow (Saudi first), at most 12, after the person's own rows
+// «مباريات اليوم وبكرة»: today's and tomorrow's games of the tournaments and the top leagues, at most 12; a «جارٍ التحميل…» line until the first load answers
 const MP_MORE_MAX = 12;
+function mpMoreDay(){
+  if(!MP_MORE && !CONFIG.tour) return false;
+  const t = cityToday(Date.now());
+  return MP.day === t || MP.day === fbDayAdd(t, 1);
+}
 function mpMore(shown){
-  if(!MP_MORE) return [];
+  if(!mpMoreDay()) return [];
   const t = cityToday(Date.now()), days = [t, fbDayAdd(t, 1)];
-  if(!days.includes(MP.day)) return [];
-  const rank = ev => MP_TOP_IDS.indexOf(String(ev.idLeague || ''));
+  const rank = ev => { const i = MP_TOP_IDS.indexOf(String(ev.idLeague || '')); return i >= 0 ? i : ev.tour ? 50 : -1; };
   return fbGames().filter(ev => !fbMine(ev) && rank(ev) >= 0 && !shown.has(String(ev.idLeague || ev.strLeague || '')) && days.includes(fbDayOf(fbKick(ev)))).sort((a, b) => (rank(a) - rank(b)) || fbKick(a) - fbKick(b)).slice(0, MP_MORE_MAX);
 }
 function mpRow(ev, now, i, withDay){
@@ -4546,15 +4639,16 @@ function mpRender(){
   MP.r = Math.max(0, Math.min(MP.r, MP.rows.length - 1));
   MP.l = Math.max(0, Math.min(MP.l, groups.length - 1));
   setText(document.getElementById('mp-age'), mpAge());
+  const tb = document.getElementById('mp-teams'); if(tb) tb.classList.toggle('f', MP.zone === 'head');   // «فرقي»: the header's button, above the days
   setHTML(document.getElementById('mp-days'), MP.days.map((d, i) => {
     const word = i < 3 ? fbDayWord(d) : FMT_WEEKDAY.format(new Date(d + 'T12:00:00Z')) + ' ' + ar(+d.slice(8));
-    return `<li class="${d === MP.day ? 'on' : ''}${(MP.zone === 'days' || !MP.rows.length) && i === MP.d ? ' f' : ''}">${word}</li>`;
+    return `<li class="${d === MP.day ? 'on' : ''}${(MP.zone === 'days' || (!MP.rows.length && MP.zone !== 'head')) && i === MP.d ? ' f' : ''}">${word}</li>`;
   }).join(''));
   setHTML(document.getElementById('mp-side'), groups.length ? groups.map((g, i) =>
     `<li class="${i === MP.l ? 'on' : ''}${MP.zone === 'leagues' && i === MP.l ? ' f' : ''}"><span>${esc(g.side || g.name)}</span><i>${ar(g.count)}</i></li>`).join('') : '');
   let n = 0;
   setHTML(document.getElementById('mp-list'), groups.length ? groups.map(g => `<section data-g="${esc(g.key)}"><h2>${g.nameHtml || esc(g.name)}</h2><ul>`
-    + g.games.map(ev => mpRow(ev, now, n++, g.more)).join('') + '</ul></section>').join('')
+    + g.games.map(ev => mpRow(ev, now, n++, g.more)).join('') + '</ul>' + (g.loading ? `<div class="fnone">${esc(matchesEmptyText())}</div>` : '') + '</section>').join('')
     : `<div class="fnone">${MATCHES_LOADED ? fbNone(MP.day) : matchesEmptyText()}</div>`);
   fillCrests(document.getElementById('mp'));
   const f = MP.zone === 'leagues' ? document.querySelectorAll('#mp-list section')[MP.l] : document.querySelector('#mp-list li.f');
@@ -4675,10 +4769,16 @@ function mpKey(e){
     else return;
     e.preventDefault(); return mpDetailRender();
   }
+  if(MP.zone === 'head'){   // 4.3.1 «فرقي»: OK opens the teams chooser of the settings (the page is made again when it comes back), ▼ goes to the days
+    if(ok){ try{ if(window.UrtvMatches) window.UrtvMatches.openTeams(); }catch(err){} return e.preventDefault(); }
+    if(k !== 'ArrowDown') return;
+    MP.zone = 'days'; e.preventDefault(); return mpRender();
+  }
   if(MP.zone !== 'days' && !MP.rows.length) MP.zone = 'days';   // a day with no game: the days are where the focus is
   if(MP.zone === 'days'){
     if(k === fwd) MP.d = Math.min(MP.days.length - 1, MP.d + 1); else if(k === back) MP.d = Math.max(0, MP.d - 1);
     else if(k === 'ArrowDown') MP.zone = MP.rows.length ? 'rows' : MP.leagues.length ? 'leagues' : 'days';
+    else if(k === 'ArrowUp' && document.getElementById('mp-teams')) MP.zone = 'head';
     else if(!ok) return;
     if(k === fwd || k === back || ok){ MP.day = MP.days[MP.d]; MP.picked = true; MP.r = 0; MP.l = 0; }
   } else if(MP.zone === 'leagues'){
@@ -4701,7 +4801,7 @@ function mpKey(e){
 function bootMatchPage(){
   document.documentElement.classList.add('mpage');
   document.documentElement.classList.toggle('mpdark', !!CONFIG.pageDark);
-  document.body.insertAdjacentHTML('beforeend', `<div id="mp"><header><h1>${FB_W.title}</h1><span id="mp-age"></span></header>`
+  document.body.insertAdjacentHTML('beforeend', `<div id="mp"><header><h1>${FB_W.title}</h1><span id="mp-age"></span>${window.UrtvMatches && window.UrtvMatches.openTeams ? `<button id="mp-teams" type="button" tabindex="-1">${FB_W.teams}</button>` : ''}</header>`
     + '<ul id="mp-days"></ul><div class="mpb"><ul id="mp-side"></ul><div id="mp-list"></div></div></div><div id="mp-detail" hidden></div>');
   document.documentElement.style.setProperty('--u', (innerWidth / 1920) + 'px');
   addEventListener('resize', () => document.documentElement.style.setProperty('--u', (innerWidth / 1920) + 'px'));
@@ -4724,6 +4824,7 @@ function boot(){
   if(CONFIG.matchPage){ bootMatchPage(); return; }
   if(CONFIG.football){ bootFootball(); return; }
   if(CONFIG.widget){ bootWidget(); return; }
+  PAGE_FULL = true;   // the full screensaver only: the other layouts left above (review F5)
   buildCards();
   if(document.fonts) document.fonts.ready.then(() => {   // widths change once the fonts are in
     fitYearStrip();
@@ -4781,14 +4882,14 @@ function boot(){
   setInterval(adhanLiveTick, CONFIG.lowram ? 15000 : 3000);
   if(REMS.length){ remDraw(); setInterval(remDraw, CONFIG.lowram ? 5000 : 1000); }
   if(CONFIG.seconds){   // the seconds turn on the second, not a drifting interval's moment
-    const onSecond = () => { tickClock(); setTimeout(onSecond, 1000 - Date.now() % 1000 + 15); };
+    const onSecond = () => { if(document.hidden) PAGE_SKIPPED = true; else tickClock(); setTimeout(onSecond, 1000 - Date.now() % 1000 + 15); };   // hidden: no work (the gate)
     setTimeout(onSecond, 1000 - Date.now() % 1000 + 15);
   } else setInterval(tickClock, 1000);
   setInterval(()=>{ tickDates(); tickPrayer(); tickOccasion(); wxExpire(); wxSource(); if(!SLOT_MATCHES) renderSlot(); }, 15000);
   if(SLOT_MATCHES){   // the matches timers run only while the slot shows matches
     setInterval(() => renderMatches(false), 60000);
     // 15 s a page (two games), 10 s once a league makes more than 3 pages
-    const turn = () => { renderMatches(true); setTimeout(turn, CONFIG.leagues.length && MATCH_PAGES > 3 ? CONFIG.matchPageFastMs : CONFIG.matchPageMs); };
+    const turn = () => { if(document.hidden) PAGE_SKIPPED = true; else renderMatches(true); setTimeout(turn, CONFIG.leagues.length && MATCH_PAGES > 3 ? CONFIG.matchPageFastMs : CONFIG.matchPageMs); };
     setTimeout(turn, CONFIG.matchPageMs);
   }
   if(NEEDS_MATCHES){ periodic(loadLive, 2*60000); periodic(loadMatches, 30*60*1000); }

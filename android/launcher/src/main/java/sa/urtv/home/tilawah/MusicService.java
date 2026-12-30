@@ -79,6 +79,7 @@ public class MusicService extends Service implements AudioManager.OnAudioFocusCh
     private static volatile int rebuffers, errors;
     private static volatile long rebufferMs, lastErrorAt;
     private static volatile String lastError = "";
+    private static volatile String radioFault = "";   // 4.3.1 the last station fault for the report: RadioFault.record (no address)
     /** which player plays now ("exo" for a live HLS station, else "mediaplayer") and how many quiet restarts the stall watchdog made */
     private static volatile String playerKind = "";
     private static volatile int stallRestarts;
@@ -224,6 +225,7 @@ public class MusicService extends Service implements AudioManager.OnAudioFocusCh
     static int errorCount() { return errors; }
     static long rebufferMillis() { return rebufferMs; }
     static String lastErrorCode() { return lastError; }
+    static String radioFaultRecord() { return radioFault; }
     static long lastErrorAt() { return lastErrorAt; }
 
     // ---- starting it from an activity or the receiver ----
@@ -430,6 +432,11 @@ public class MusicService extends Service implements AudioManager.OnAudioFocusCh
             final boolean busy = passing;
             handler.post(() -> {
                 if (!wish.current(gen) || source != Prefs.SOURCE_RADIO || !url.equals(currentUrl)) return;   // stopped, or another pick meanwhile
+                if (go != null && radioSlowLeft > 0) {   // radioslow: this try stalls and fails (the player is never given the address)
+                    radioSlowLeft--;
+                    handler.postDelayed(() -> { if (wish.current(gen) && source == Prefs.SOURCE_RADIO && url.equals(currentUrl)) onPlaybackError(MediaPlayer.MEDIA_ERROR_UNKNOWN, PlayerFault.TIMED_OUT); }, 4000);
+                    return;
+                }
                 if (go != null) { startUrl(go); return; }
                 if (busy && StreamUrl.again(tries + 1)) {
                     error = Ui.str(this, R.string.retrying);
@@ -746,6 +753,14 @@ public class MusicService extends Service implements AudioManager.OnAudioFocusCh
     }
 
     /** a new pick of a station: nothing held against it */
+    /** 4.3.1 a tester's switch (dock.sh debug radioslow): the first RADIO_SLOW_FAILS tries of each pick stall for 4 s and fail, so the recovery can be watched */
+    private static final int RADIO_SLOW_FAILS = 4;
+    private int radioSlowLeft;
+
+    private boolean radioSlowOn() {
+        try { return getSharedPreferences("debug_flags", MODE_PRIVATE).getBoolean("radioslow", false); } catch (RuntimeException e) { return false; }
+    }
+
     private void resetRadioState() {
         radioState.played = false;
         radioState.tries = 0;
@@ -753,6 +768,21 @@ public class MusicService extends Service implements AudioManager.OnAudioFocusCh
         radioState.reconnects = 0;
         radioState.formatEveryTime = true;
         radioState.spent = false;
+        radioState.failures = 0;
+        radioState.patient = 0;
+        radioSlowLeft = radioSlowOn() ? RADIO_SLOW_FAILS : 0;
+    }
+
+    /** the TV has a network that reaches the internet now (a permission the app already holds); true when it cannot tell */
+    private boolean online() {
+        try {
+            android.net.ConnectivityManager cm = (android.net.ConnectivityManager) getSystemService(Context.CONNECTIVITY_SERVICE);
+            android.net.Network n = cm == null ? null : cm.getActiveNetwork();
+            android.net.NetworkCapabilities c = n == null ? null : cm.getNetworkCapabilities(n);
+            return cm == null || (c != null && c.hasCapability(android.net.NetworkCapabilities.NET_CAPABILITY_VALIDATED));
+        } catch (RuntimeException e) {
+            return true;
+        }
     }
 
     private void onPlaybackError(int what, int extra) {
@@ -769,8 +799,14 @@ public class MusicService extends Service implements AudioManager.OnAudioFocusCh
         final String failed = currentUrl;
         if (source == Prefs.SOURCE_RADIO && radioAddress != null) {   // 4.3 (a user report on 4.2): retried, joined again, the second source, and only then said
             RadioPolicy.Step step = RadioPolicy.after(radioState, what, extra, radioAlt != null, SystemClock.elapsedRealtime());
+            final String faultCode = PlayerFault.code(what, extra);
+            final int httpCode = player == null ? 0 : player.httpCode;
+            radioFault = RadioFault.record("radio-" + station, faultCode, httpCode, Build.VERSION.SDK_INT, player == null ? "" : player.decoder);
+            if (step == RadioPolicy.Step.FAIL && !RadioPolicy.finalFault(radioState, what)) step = RadioPolicy.patient(radioState, radioAlt != null);   // 4.3.1 never given up while the person wants it
             if (step == RadioPolicy.Step.FAIL) {
-                error = RadioPolicy.message(radioState, what, extra);
+                final int made = radioState.failures;   // every failure since the pick, both sources
+                error = what == PlayerFault.SERVER_DIED ? RadioPolicy.message(radioState, what, extra)
+                    : RadioFault.message(RadioFault.reason(online(), faultCode, httpCode, radioState.played, radioState.formatEveryTime, made), made);
                 updateSession();
                 updateNotification();
                 save();
@@ -778,10 +814,11 @@ public class MusicService extends Service implements AudioManager.OnAudioFocusCh
             }
             if (step == RadioPolicy.Step.ALT) {
                 Log.i(TAG, "station failed every try at " + hostOf(radioAddress) + ": its second source " + hostOf(radioAlt));
-                radioAddress = radioAlt;
-                radioAlt = null;
+                String other = radioAlt;
+                radioAlt = radioAddress;   // both kept: the sources are taken in turn
+                radioAddress = other;
             }
-            error = Ui.str(this, R.string.retrying);
+            error = RadioFault.retryMessage(RadioFault.reason(online(), faultCode, httpCode, radioState.played, radioState.formatEveryTime, radioState.failures));
             updateSession();
             updateNotification();
             final int gen = wish.currentGeneration();

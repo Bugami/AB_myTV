@@ -30,6 +30,13 @@ Everything is scriptable over ADB, made for slow Wi-Fi (retries, resumable uploa
 What we learned on real TCL sets, and what must stay on: [docs/OPTIMIZE.md](OPTIMIZE.md). Manual test plan:
 [docs/TEST-PLAN.md](TEST-PLAN.md).
 
+## Releases and build numbers
+
+Download the apps from [the latest release](https://github.com/tshi-dev/UrTV/releases/latest) (the `apk-latest` tag).
+Every build is also a numbered release `v<version>.<build>` (v4.0.N, v4.3.N…): the last number is the build (the CI run),
+not a patch version, so `v4.3.332` is version 4.3 build 332. `version.txt` stays `3.<build>` for older apps.
+These lines moved here from the README.
+
 ## Developers
 
 ```
@@ -86,7 +93,7 @@ camera or date), so the TV decodes a small picture. `mode mix` (default) lets th
 settings row «صوري» shows the count and the mode and can remove them all.
 *Where they live:* in the screensaver app's private folder `files/own/` (`1.jpg`…`N.jpg`, each checked on arrival: a JPEG,
 at most 3 MB and 3840×2160). The screensaver page asks for `https://own.urtv.invalid/N.jpg` and `PhotoCache` answers it from
-that folder (never the network); the page gets `#own=N&ownmode=mix|only` only when there are some. The home app reads them
+that folder (never the network); the page gets `#own=N&ownmode=mix|only|album` only when there are some. The home app reads them
 through the same `ConfigProvider` that serves `/tasks`: `/own` says how many, in which mode, and a revision; `/own/N` opens
 photo N read-only, behind the signature permission `READ_CONFIG` (no world-readable file). Photos arrive through
 `/own-in`, which only the shell may write (`content write`, behind `DUMP` like `SaverReceiver`), then `SaverReceiver PHOTOS`
