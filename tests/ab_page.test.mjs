@@ -76,8 +76,9 @@ for (const [w, h] of [[1920, 1080], [960, 540]]) {
   const r = await p.evaluate(() => ({ qs: document.querySelectorAll('#fb-mt-c .fq').length, verse: document.querySelectorAll('#fb-mt-c .qt').length,
     w: [...document.querySelectorAll('#fb-mt-c .fqw')].map(e => e.textContent.trim()), rows: document.querySelectorAll('#fb-mt-c .mrow, #fb-mt-c li').length,
     fpn: !!document.querySelector('.fpn'), wx: document.getElementById('fb-wx-c').textContent.trim(), icon: !!document.querySelector('#fb-wx-c svg') }));
-  check('the home: one verse and its tafsir side by side, no hadith with it, no games, no countdown under the prayers',
-    r.qs === 2 && r.verse === 1 && r.w.join('|') === 'قال الله تعالى|التفسير الميسر' && r.rows === 0 && !r.fpn, JSON.stringify(r));
+  check('the home: one verse and its tafsir, or one saying and its explanation, never both; no games, no countdown under the prayers',
+    r.qs === 2 && ((r.verse === 1 && r.w.join('|') === 'قال الله تعالى|التفسير الميسر') || (r.verse === 0 && r.w.join('|') === 'حديث شريف|الشرح'))
+      && r.rows === 0 && !r.fpn, JSON.stringify(r));
   check('the home: the weather short, a picture and the temperature only', r.icon && /^[٠-٩]+°$/.test(r.wx), JSON.stringify(r));
   const g = await p.evaluate(() => { fbTop(250); fbPills(156); fbClockAt(1500, 80, 1820, 200);
     return fbRects().split(';').reduce((a, x) => { const [k, v] = x.split(':'); a[k] = v.split(',').map(Number); return a; }, {}); });
@@ -96,13 +97,18 @@ for (const [w, h] of [[1920, 1080], [960, 540]]) {
       fbFitQuotes();
       c.querySelectorAll('.fq').forEach(q => { const t = q.querySelector('.fqt'); if ((t && textLines(t) > 2) || q.scrollHeight > q.clientHeight + 1) bad.push(v.surah + ' ' + v.ayah); });
     });
+    SHARH_S.forEach((h, i) => {   // and every saying: three lines at most, its explanation whole
+      c.innerHTML = `<div class="fqs2"><div class="fq fqh"><span class="fqw">حديث شريف</span><span class="fqt">${h.t}</span><span class="fqs">${h.s}</span></div>`
+        + `<div class="fq fqx"><span class="fqw">الشرح</span><span class="fqe">${h.e}</span></div></div>`;
+      fbFitQuotes();
+      c.querySelectorAll('.fq').forEach(q => { const t = q.querySelector('.fqt'); if ((t && textLines(t) > 3) || q.scrollHeight > q.clientHeight + 1) bad.push('hadith ' + i + ' ' + h.t.slice(0, 30)); });
+    });
     fbRender();
-    return {bad, n: VERSES_TS.length}; });
-  check(`every verse the home shows (${fit.n}) on two lines at most, its tafsir whole in its column`, fit.n > 100 && !fit.bad.length, fit.bad.slice(0, 5).join(' | '));
-  const turns = await p.evaluate(() => { const before = [abHadithTurn(1), abHadithTurn(2)];
-    SHARH.push({t: 'قال رسول الله ﷺ: «مثال»', s: 'متفق عليه · موسوعة الأحاديث النبوية', e: 'شرح قصير.'});
-    const after = [abHadithTurn(1), abHadithTurn(2)]; SHARH.length = 0; return {before, after}; });
-  check('with no explained hadith, verses only; with them, a verse and then a hadith', JSON.stringify(turns) === '{"before":[false,false],"after":[true,false]}', JSON.stringify(turns));
+    return {bad, n: VERSES_TS.length, h: SHARH_S.length}; });
+  check(`every verse (${fit.n}) and saying (${fit.h}) the home shows whole, its tafsir or explanation whole in its column`, fit.n > 100 && fit.h > 100 && !fit.bad.length, fit.bad.length + ': ' + fit.bad.slice(0, 5).join(' | '));
+  const turns = await p.evaluate(() => { const before = [abHadithTurn(1), abHadithTurn(2)], keep = SHARH.splice(0);
+    const after = [abHadithTurn(1), abHadithTurn(2)]; SHARH.push(...keep); return {before, after}; });
+  check('a verse and then a hadith; with no explained hadith, verses only', JSON.stringify(turns) === '{"before":[true,false],"after":[false,false]}', JSON.stringify(turns));
   check('no errors (the football home)', !errors.length, errors.join('; '));
   await ctx.close();
 }

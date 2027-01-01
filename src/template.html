@@ -727,6 +727,7 @@
   html.ab .fqw{font-size:calc(var(--u)*24)}
   html.ab .fqt{font-size:calc(var(--u)*36);line-height:1.5;-webkit-line-clamp:2}
   html.ab .fqt .qt{font-size:1.1em;line-height:1.45}
+  html.ab .fqh .fqt{-webkit-line-clamp:3;line-height:1.45}
   html.ab .fqs{font-size:calc(var(--u)*21)}
   html.ab .fqe{font-size:calc(var(--u)*24);line-height:1.6;color:rgba(255,253,246,.86);white-space:normal}
   /* ---- «المباريات» (#matchpage=1): the light look, sand paper and white cards, a green ring for the focus */
@@ -3700,6 +3701,7 @@ const quoteTurn = () => CONFIG.verseMin ? Math.floor(Date.now() / (CONFIG.verseM
 const SHARH = __SHARH__;
 const VERSES_T = VERSES.filter(v => v.tafsir && !/…$/.test(v.tafsir));
 const VERSES_TS = VERSES_T.filter(v => v.text.split(/\s+/).length <= 20);   // short enough for the home's wide card
+const SHARH_S = SHARH.filter(h => h.t.length <= 170);   // the home's: three lines at most in its half of the card
 const abHadithTurn = n => SHARH.length > 0 && (!VERSES_T.length || n % 2 === 1);
 function quoteExplained(card){
   const n = quoteTurn(), half = SHARH.length && VERSES_T.length ? Math.floor(n / 2) : n;
@@ -4447,15 +4449,15 @@ function fbAllOn(list){   // «كلها على ثمانية» when every game ha
 const FB_QUOTES = CONFIG.ab;
 function fbQuotesHtml(){
   const n = Math.floor(Date.now() / 300000);   // a new one every five minutes, a verse and then a hadith when there are both
-  const half = SHARH.length && VERSES_TS.length ? Math.floor(n / 2) : n, saw = t => esc(t).replace(/ﷺ/g, '<span class="saw">ﷺ</span>');
-  if(!SHARH.length && !VERSES_TS.length) return '<div class="fnone">—</div>';
-  if(!abHadithTurn(n) && VERSES_TS.length){
+  const half = SHARH_S.length && VERSES_TS.length ? Math.floor(n / 2) : n, saw = t => esc(t).replace(/ﷺ/g, '<span class="saw">ﷺ</span>');
+  if(!SHARH_S.length && !VERSES_TS.length) return '<div class="fnone">—</div>';
+  if((!abHadithTurn(n) || !SHARH_S.length) && VERSES_TS.length){
     const v = VERSES_TS[(half * 7) % VERSES_TS.length];
     return `<div class="fqs2"><div class="fq"><span class="fqw">قال الله تعالى</span><span class="fqt"><span class="orn">﴿</span><span class="qt">${esc(v.text)}</span><span class="orn">﴾</span></span><span class="fqs">${esc(v.surah)} · ${ar(v.ayah)}</span></div>`
       + `<div class="fq fqx"><span class="fqw">التفسير الميسر</span><span class="fqe">${esc(v.tafsir)}</span></div></div>`;
   }
-  const h = SHARH[(half * 7) % SHARH.length];
-  return `<div class="fqs2"><div class="fq"><span class="fqw">حديث شريف</span><span class="fqt">${saw(h.t)}</span><span class="fqs">${esc(h.s)}</span></div>`
+  const h = SHARH_S[(half * 7) % SHARH_S.length];
+  return `<div class="fqs2"><div class="fq fqh"><span class="fqw">حديث شريف</span><span class="fqt">${saw(h.t)}</span><span class="fqs">${esc(h.s)}</span></div>`
     + `<div class="fq fqx"><span class="fqw">الشرح</span><span class="fqe">${saw(h.e)}</span></div></div>`;
 }
 // the lines a text takes (its line boxes, the clamped ones too)
@@ -4469,7 +4471,9 @@ function textLines(e){
 function fbFitQuotes(){
   document.querySelectorAll('#fb-mt-c .fqt').forEach(e => {
     e.style.fontSize = '';
-    for(const px of [32, 29, 26]){ if(textLines(e) <= 2) break; e.style.fontSize = `calc(var(--u)*${px})`; }
+    const hadith = !!e.closest('.fqh'), sizes = hadith ? [30, 28, 26, 24, 22] : [32, 29, 26], lines = hadith ? 3 : 2;   // a saying: smaller, up to three lines
+    if(hadith) e.style.fontSize = 'calc(var(--u)*32)';
+    for(const px of sizes){ if(textLines(e) <= lines) break; e.style.fontSize = `calc(var(--u)*${px})`; }
   });
   document.querySelectorAll('#fb-mt-c .fqe').forEach(e => {   // the explanation: a step smaller until it fits its column, never cut
     e.style.fontSize = '';

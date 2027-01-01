@@ -271,6 +271,8 @@ def hadith_short():
 
 
 SHARH_MAX = 330   # characters of a hadith's explanation (HadeethEnc) the cards can hold
+# a TV in the family room: sayings whose text or explanation is about these are left for the books
+SHARH_SKIP = ("جماع", "الجماع", "الزنا", "زنى", "يزني", "الحيض", "حائض", "حيض", "فرج", "النكاح", "جنابة", "الجنب", "عورة", "قتل", "الخمر", "منيّ", "المني")
 
 
 def sharh_for_screen():
@@ -283,7 +285,7 @@ def sharh_for_screen():
     out = []
     for h in json.loads(path.read_text(encoding="utf-8")):
         t, e = " ".join(h["text"].split()), " ".join(h["explanation"].split())
-        if t and e and len(e) <= SHARH_MAX:
+        if t and e and len(e) <= SHARH_MAX and not any(w in t + " " + e for w in SHARH_SKIP):
             out.append({"t": t, "s": f"{h['attribution']} · موسوعة الأحاديث النبوية", "e": e})
     return out
 
