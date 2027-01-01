@@ -80,11 +80,25 @@ final class CallListen implements Runnable {
         String t = m.optString("t"), id = m.optString("id");
         if (id.isEmpty() || id.length() > 40) return;
         if ("offer".equals(t) && m.optString("sdp").length() > 20) {
+            wake();
             app.startActivity(new Intent(app, CallActivity.class).putExtra(CallActivity.EXTRA_OFFER, message)
                     .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK | Intent.FLAG_ACTIVITY_SINGLE_TOP));
         } else if ("bye".equals(t) && !"tv".equals(m.optString("from"))) {
             CallActivity.bye(id);
         }
+    }
+
+    /**
+     * The screensaver (a dream) stays over any screen that opens: a wake lock that wakes the TV ends it, as a key press would, and turns the
+     * screen back on if it had only dimmed. Held 10 s; the call screen then keeps the screen on by itself.
+     */
+    @SuppressWarnings("deprecation")
+    private static void wake() {
+        try {
+            android.os.PowerManager pm = (android.os.PowerManager) app.getSystemService(Context.POWER_SERVICE);
+            if (pm == null) return;
+            pm.newWakeLock(android.os.PowerManager.SCREEN_BRIGHT_WAKE_LOCK | android.os.PowerManager.ACQUIRE_CAUSES_WAKEUP, "UrTV:call").acquire(10000);
+        } catch (RuntimeException ignored) { }
     }
 
     /** one message to this TV's topic (the answer, or «bye» from the TV), off the main thread */

@@ -43,7 +43,10 @@ timers = [p.name for p in launcher if "pauseTimers" in p.read_text(encoding="utf
 ma = (ROOT / "android/launcher/src/main/java/sa/urtv/home/MatchesActivity.java").read_text(encoding="utf-8")
 ma_ok = ("protected void onResume() {\n        super.onResume();\n        if (web != null) { web.onResume(); web.resumeTimers(); }" in ma
          and "protected void onPause() {\n        super.onPause();\n        if (web != null) { web.onPause(); web.pauseTimers(); }" in ma)
-card_ok = sorted(makers) == ["HomeCard.java", "MatchesActivity.java"] and sorted(timers) == ["HomeCard.java", "MatchesActivity.java"] and ma_ok
+# Bugami/AB_myTV: «اتصال من الجوال» (CallActivity) is a third, over the home or another app: it does the same as «المباريات»
+ca = (ROOT / "android/launcher/src/main/java/sa/urtv/home/CallActivity.java").read_text(encoding="utf-8")
+ma_ok = ma_ok and "if (web != null) { web.onResume(); web.resumeTimers(); }" in ca and "if (web != null) { web.onPause(); web.pauseTimers(); }" in ca
+card_ok = sorted(makers) == ["CallActivity.java", "HomeCard.java", "MatchesActivity.java"] and sorted(timers) == ["CallActivity.java", "HomeCard.java", "MatchesActivity.java"] and ma_ok
 print(("PASS " if card_ok else "FAIL ") + "the launcher's WebViews are HomeCard's and «المباريات»'s, each pausing the process-wide timers when it goes and resuming them when it comes"
       + ("" if card_ok else f"  -> WebViews: {makers}, pauseTimers in: {timers}; revisit HomeCard.pause()/refresh() before adding another"))
 

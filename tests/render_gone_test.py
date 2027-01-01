@@ -21,8 +21,8 @@ check("the two apps carry the same RenderGuard", a_guard.split("\n", 1)[1] == h_
 # every WebView we create has a client that answers a dead renderer
 sources = list(APP.glob("*.java")) + list(HOME.glob("*.java")) + list((HOME / "tilawah").glob("*.java"))
 makers = [p for p in sources if p.name != "WebViews.java" and ("new WebView(" in text(p) or "WebViews.make(" in text(p))]   # 4.3.5: the home makes them through WebViews.make
-check("the files that make a WebView: ScreenView, HomeCard and «المباريات» (MatchesActivity), no others",
-      sorted(p.name for p in makers) == ["HomeCard.java", "MatchesActivity.java", "ScreenView.java"], [p.name for p in makers])
+check("the files that make a WebView: ScreenView, HomeCard, «المباريات» (MatchesActivity) and Bugami/AB_myTV's «اتصال من الجوال» (CallActivity), no others",
+      sorted(p.name for p in makers) == ["CallActivity.java", "HomeCard.java", "MatchesActivity.java", "ScreenView.java"], [p.name for p in makers])
 for p in makers:
     s = text(p)
     check(f"{p.name}: onRenderProcessGone is handled and answers true (the app is not taken down with the renderer)",
@@ -46,7 +46,7 @@ check("«المباريات»: a dead renderer takes the page away (destroyed, t
       "if (v == web) web = null;" in matches and "v.destroy();" in matches and "finish();   // the renderer died" in matches
       and "loadUrl" not in matches[matches.index("onRenderProcessGone"):matches.index("onRenderProcessGone") + 300])
 check("the only pauseTimers/resumeTimers are HomeCard's and «المباريات»'s (never in front together: each resumes them as it comes, pauses them as it goes; the screensaver app none)",
-      sorted(p.name for p in sources if "pauseTimers" in text(p) or "resumeTimers" in text(p)) == ["HomeCard.java", "MatchesActivity.java"]
+      sorted(p.name for p in sources if "pauseTimers" in text(p) or "resumeTimers" in text(p)) == ["CallActivity.java", "HomeCard.java", "MatchesActivity.java"]   # Bugami/AB_myTV: CallActivity as «المباريات»
       and "web.onResume(); web.resumeTimers();" in matches and "web.onPause(); web.pauseTimers();" in matches)
 
 if not shutil.which("javac"):

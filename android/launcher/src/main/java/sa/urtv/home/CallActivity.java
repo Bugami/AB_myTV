@@ -9,8 +9,10 @@ import android.os.Bundle;
 import android.view.KeyEvent;
 import android.view.WindowManager;
 import android.webkit.JavascriptInterface;
+import android.webkit.RenderProcessGoneDetail;
 import android.webkit.WebSettings;
 import android.webkit.WebView;
+import android.webkit.WebViewClient;
 
 import org.json.JSONObject;
 
@@ -26,14 +28,25 @@ public class CallActivity extends Activity {
     private String offer = "{}";
     private String id = "";
 
+    @Override protected void attachBaseContext(android.content.Context b) { super.attachBaseContext(S.wrap(b)); }
+
     @SuppressLint({"SetJavaScriptEnabled", "AddJavascriptInterface"})
     @Override protected void onCreate(Bundle b) {
         super.onCreate(b);
-        getWindow().addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON | WindowManager.LayoutParams.FLAG_FULLSCREEN);
+        getWindow().addFlags(WindowManager.LayoutParams.FLAG_FULLSCREEN);
         if (Build.VERSION.SDK_INT >= 27) { setShowWhenLocked(true); setTurnScreenOn(true); }
         take(getIntent());
-        web = new WebView(this);
+        web = WebViews.make(this);
+        if (web == null) { finish(); return; }   // a TV without a working WebView: no call screen
         web.setBackgroundColor(Color.BLACK);
+        web.setWebViewClient(new WebViewClient() {
+            @Override public boolean onRenderProcessGone(WebView v, RenderProcessGoneDetail detail) {
+                if (v == web) web = null;
+                v.destroy();
+                finish();   // the renderer died: the call ends, never a blank page
+                return true;
+            }
+        });
         WebSettings s = web.getSettings();
         s.setJavaScriptEnabled(true);
         s.setMediaPlaybackRequiresUserGesture(false);
@@ -71,6 +84,29 @@ public class CallActivity extends Activity {
             return true;
         }
         return super.onKeyDown(code, e);
+    }
+
+    // a call may last longer than the TV's screensaver wait: the screen stays on only while the call is in front (UpdateActivity's way);
+    // the process-wide WebView timers run while it is, as «المباريات» does (HomeCard resumes them when the home comes back)
+    @Override protected void onResume() {
+        super.onResume();
+        getWindow().addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON);
+        if (web != null) { web.onResume(); web.resumeTimers(); }
+    }
+
+    @Override protected void onPause() {
+        super.onPause();
+        getWindow().clearFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON);
+        if (web != null) { web.onPause(); web.pauseTimers(); }
+    }
+
+    /** the call left the screen (Home, another app): it ends, and the phone hears it */
+    @Override protected void onStop() {
+        super.onStop();
+        if (!isFinishing()) {
+            if (!id.isEmpty()) CallListen.send(this, "{\"t\":\"bye\",\"id\":" + JSONObject.quote(id) + ",\"from\":\"tv\"}");
+            finish();
+        }
     }
 
     @Override protected void onDestroy() {
