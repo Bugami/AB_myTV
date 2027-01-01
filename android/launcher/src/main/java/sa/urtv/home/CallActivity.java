@@ -50,6 +50,7 @@ public class CallActivity extends Activity {
         WebSettings s = web.getSettings();
         s.setJavaScriptEnabled(true);
         s.setMediaPlaybackRequiresUserGesture(false);
+        s.setTextZoom(100);   // the TV's font size never changes the page
         web.addJavascriptInterface(new Bridge(), "CallHost");
         setContentView(web);
         web.loadUrl("file:///android_asset/call/tv.html");
