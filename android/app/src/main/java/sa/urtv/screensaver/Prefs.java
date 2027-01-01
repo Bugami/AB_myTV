@@ -941,7 +941,7 @@ final class Prefs {
         return lines.isEmpty() ? "" : "&rem=" + Uri.encode(join(lines, "\n"));
     }
 
-    /** The cards on the launcher's home screen: up to HOME_CARDS of PANELS, none until the user picks one. */
+    /** The cards on the launcher's home screen: up to HOME_CARDS of PANELS (Bugami/AB_myTV: the prayers and the verse until the owner picks). */
     static final int HOME_CARDS = 3;
 
     /**
@@ -960,7 +960,9 @@ final class Prefs {
         return out;
     }
 
-    List<String> homePanels() { return parseHomePanels(sp.getString("homePanel", "none")); }
+    // Bugami/AB_myTV: the prayers and the verse by default: from 4.3.4 the football home shows its widgets only with a card picked, and the
+    // owner never picked one (the original's default, «none», took his whole home card away)
+    List<String> homePanels() { return parseHomePanels(sp.getString("homePanel", "prayers,verse")); }
     void setHomePanels(List<String> v) {
         List<String> ok = parseHomePanels(join(v, ","));
         sp.edit().putString("homePanel", ok.isEmpty() ? "none" : join(ok, ",")).apply();
