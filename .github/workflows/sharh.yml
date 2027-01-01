@@ -1,0 +1,23 @@
+name: Hadith explanations (HadeethEnc)
+# Bugami/AB_myTV: fetches .github/tools/fetch_sharh.py's file and keeps it on the data-sharh branch; copy it into assets/shared/sharh.json
+on:
+  push:
+    branches: [tools/sharh]
+  workflow_dispatch:
+permissions:
+  contents: write
+jobs:
+  fetch:
+    if: github.repository == 'Bugami/AB_myTV'
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+      - name: Fetch
+        run: set -o pipefail; python3 .github/tools/fetch_sharh.py "$RUNNER_TEMP/sharh.json" 2>&1 | tee "$RUNNER_TEMP/log.txt"
+      - name: Keep on data-sharh
+        if: always()
+        run: |
+          cd "$RUNNER_TEMP" && mkdir pub && cd pub && git init -q && git checkout -q -b data-sharh
+          cp ../log.txt . ; [ -f ../sharh.json ] && cp ../sharh.json . || true
+          git add -A && git -c user.name=github-actions -c user.email=github-actions@users.noreply.github.com commit -qm "HadeethEnc explanations"
+          git push -qf "https://x-access-token:${{ github.token }}@github.com/${{ github.repository }}" data-sharh
