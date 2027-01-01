@@ -51,6 +51,8 @@
     <button id="call">اتصل</button>
     <button id="flip" class="soft" disabled title="الكاميرا الأمامية أو الخلفية">🔄</button>
   </div>
+  <button id="diag" class="soft" style="flex:none">فحص الاتصال بالخادم</button>
+  <pre id="diagOut" class="hide" style="white-space:pre-wrap;direction:ltr;text-align:left;background:var(--card);border:1px solid var(--line);border-radius:12px;padding:10px;font-size:13px;margin:0"></pre>
   <details>
     <summary>إعدادات الاتصال من بيانات الجوال</summary>
     <p style="margin:8px 0">إذا الاتصال يشتغل على الواي فاي وما يشتغل من بيانات الجوال، حط هنا بيانات خادم تمرير (TURN).</p>
@@ -187,6 +189,27 @@ $('flip').onclick = async () => {
     $('me').srcObject = stream;
     $('me').classList.toggle('back', facing !== 'user');
   }catch(e){}
+};
+// «فحص الاتصال بالخادم»: what the server answers to a read, a short message and a long one (to send the owner's screenshot)
+$('diag').onclick = async () => {
+  const out = $('diagOut'); out.classList.remove('hide'); out.textContent = '...';
+  const lines = ['ua: ' + navigator.userAgent.replace(/^Mozilla\/5\.0 /, '').slice(0, 90),
+    'CompressionStream: ' + (typeof CompressionStream) + ', RTCPeerConnection: ' + (typeof RTCPeerConnection)];
+  const step = async (name, f) => { const t = Date.now(); try{ lines.push(name + ': ' + await f() + ' (' + (Date.now() - t) + ' ms)'); }catch(e){ lines.push(name + ': ERROR ' + (e && e.message || e)); } out.textContent = lines.join('\n'); };
+  await step('GET health', async () => { const r = await fetch(SERVER + 'v1/health'); return r.status + ' ' + (await r.text()).slice(0, 40); });
+  const tp = topic || 'abtv-diag';
+  await step('GET topic json', async () => { const r = await fetch(SERVER + tp + '/json?poll=1&since=1m'); return r.status; });
+  await step('POST short', async () => { const r = await fetch(SERVER + tp, {method: 'POST', body: JSON.stringify({t: 'diag'})}); return r.status; });
+  await step('POST 3 KB', async () => { const r = await fetch(SERVER + tp, {method: 'POST', body: JSON.stringify({t: 'diag', x: 'a'.repeat(3000)})}); return r.status; });
+  try{
+    const p = new RTCPeerConnection({iceServers: iceServers()}); p.addTransceiver('video'); p.addTransceiver('audio');
+    await p.setLocalDescription(await p.createOffer());
+    await new Promise(r => setTimeout(r, 2500));
+    const sdp = p.localDescription.sdp, packed = await packFit(sdp).catch(e => 'ERR ' + e.message);
+    lines.push('sdp: ' + sdp.length + ' chars, packed: ' + packed.length + ', candidates: ' + (sdp.match(/a=candidate/g) || []).length);
+    p.close();
+  }catch(e){ lines.push('sdp: ERROR ' + (e && e.message || e)); }
+  out.textContent = lines.join('\n');
 };
 window.addEventListener('pagehide', () => { if(pc) hangup(true); });
 </script>
