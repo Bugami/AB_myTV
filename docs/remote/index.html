@@ -9,8 +9,9 @@
 <meta name="theme-color" content="#101418">
 <title>ريموت التلفزيون</title>
 <!-- Bugami/AB_myTV «تحكم عن بعد», the phone's side: the TV's secret name and key come after the # from its QR code (RemotePairActivity,
-     behind the family PIN) and are kept in this phone only. Each order is signed with the key (HMAC-SHA256 of time|once|order|argument,
-     RemoteAuth on the TV) and goes to that name on ntfy; the TV's answers come back on it. Android in Chrome, iPhone in Safari. -->
+     behind the family PIN) and are kept in this phone only. Each order, with its time and a word used once, is sealed with the key
+     (AES-GCM, ../lib/abtv-link.js; Sealed.java on the TV) and goes to that name on a public message server; the TV's answers come back
+     sealed on it. Android in Chrome, iPhone in Safari. -->
 <style>
   :root{--bg:#101418;--card:#1a2027;--line:#2a333d;--text:#f1f4f7;--sub:#9aa7b4;--accent:#e3c27a;--ok:#2fae66;--stop:#d9534f}
   *{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
@@ -62,9 +63,10 @@
   <ul id="apps"><li><span class="n">…</span></li></ul>
   <button id="refresh">تحديث القائمة</button>
 </div>
+<script src="../lib/mqtt-5.10.1.min.js"></script>
+<script src="../lib/abtv-link.js"></script>
 <script>
 'use strict';
-const SERVER = 'https://ntfy.sh/';
 const $ = id => document.getElementById(id);
 const store = {get: k => { try{ return localStorage.getItem('abtr.' + k) || ''; }catch(e){ return ''; } },
                set: (k, v) => { try{ localStorage.setItem('abtr.' + k, v); }catch(e){} }};
@@ -74,19 +76,21 @@ if(t0 && k0){ store.set('topic', t0); store.set('key', k0); history.replaceState
 const topic = store.get('topic'), keyB64 = store.get('key');
 if(!topic || !keyB64){ $('nopair').classList.remove('hide'); $('main').classList.add('hide'); }
 
-const b64u = buf => btoa(String.fromCharCode(...new Uint8Array(buf))).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
-const unb64u = s => Uint8Array.from(atob(s.replace(/-/g, '+').replace(/_/g, '/') + '='.repeat((4 - s.length % 4) % 4)), c => c.charCodeAt(0));
-let hmacKey = null;
-async function sign(ts, once, c, a){
-  if(!hmacKey) hmacKey = await crypto.subtle.importKey('raw', unb64u(keyB64), {name: 'HMAC', hash: 'SHA-256'}, false, ['sign']);
-  return b64u(await crypto.subtle.sign('HMAC', hmacKey, new TextEncoder().encode(`${ts}|${once}|${c}|${a}`)));
-}
+let link = null;
 const waiting = new Map();   // once -> what to do with the TV's answer
+async function line(){
+  if(!link) link = await AbtvLink.connect(topic, keyB64, m => {
+    if(m.t === 'cmd' || !waiting.has(m.once)) return;   // our own orders come back too
+    const res = waiting.get(m.once); waiting.delete(m.once); res(m);
+  });
+  return link;
+}
+// an order, sealed with the TV's key (the TV does it only once, and only within 90 s of its making)
 async function order(c, a = ''){
+  if(!(await line())) return null;
   const ts = Date.now(), once = Math.random().toString(36).slice(2, 10) + ts.toString(36);
-  const s = await sign(ts, once, c, a);
   const p = new Promise(res => { waiting.set(once, res); setTimeout(() => { if(waiting.delete(once)) res(null); }, 12000); });
-  await fetch(SERVER + topic + '/publish?message=' + encodeURIComponent(JSON.stringify({t: 'cmd', ts, once, c, a, s})));   // GET: see the call page
+  await link.send({t: 'cmd', ts, once, c, a});
   return p;
 }
 const CODES = {opened: 'انفتح', done: 'تم', no_pin: 'حط رقمًا سريًا للرقابة الأبوية في التلفزيون أولًا', not_found: 'التطبيق مو موجود',
@@ -125,12 +129,6 @@ async function refresh(){
   render(r.state);
 }
 if(topic && keyB64){
-  const es = new EventSource(SERVER + topic + '/sse?since=' + Math.floor(Date.now() / 1000));
-  es.onmessage = ev => {
-    let m; try{ m = JSON.parse(JSON.parse(ev.data).message); }catch(e){ return; }
-    if(m.t === 'cmd' || !waiting.has(m.once)) return;
-    const res = waiting.get(m.once); waiting.delete(m.once); res(m);
-  };
   document.querySelectorAll('[data-k]').forEach(b => b.addEventListener('click', async () => {
     if(navigator.vibrate) navigator.vibrate(15);
     const r = await order('key', b.dataset.k);

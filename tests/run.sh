@@ -298,6 +298,7 @@ node tests/football_page.test.mjs   # the football home's widgets and «المب
 node tests/ab_page.test.mjs   # Bugami/AB_myTV: the owner's design (#ab=1) in a browser
 node tests/call_page.test.mjs   # Bugami/AB_myTV: a phone calls the TV through a played ntfy
 node tests/remote_page.test.mjs   # Bugami/AB_myTV: the remote page's orders and the TV's signature check
+python3 tests/mqtt_test.py   # Bugami/AB_myTV: the TV's MQTT client against a small local server
 node tests/phone_page.test.mjs
 node tests/sync_cards.test.mjs   # «توحيد المظهر» on the page: the cards in the material's fill, line and ink, readable on a light look
 node tests/reminder_page.test.mjs   # the screensaver's reminder card: its time, «الآن», «تم», the snooze, the keys, the adhan, English

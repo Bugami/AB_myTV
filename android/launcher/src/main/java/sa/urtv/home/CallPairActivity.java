@@ -56,13 +56,13 @@ public class CallPairActivity extends Activity {
         final boolean on = CallTopic.on(this);
         side.addView(text(on ? S.t("الاستقبال يعمل") : S.t("الاستقبال متوقف"), 17, "Medium", on ? GOLD : RED, Dir.start()), lp(dp(14)));
         View toggle = button(on ? S.t("إيقاف الاستقبال") : S.t("تشغيل الاستقبال"), on ? RED : GOLD, new View.OnClickListener() {
-            @Override public void onClick(View v) { CallTopic.setOn(CallPairActivity.this, !on); CallListen.restart(CallPairActivity.this); render(); }
+            @Override public void onClick(View v) { CallTopic.setOn(CallPairActivity.this, !on); Relay.restart(CallPairActivity.this); render(); }
         });
         side.addView(toggle, buttonLp());
         side.addView(button(S.t("رمز جديد"), TEXT, new View.OnClickListener() {
             @Override public void onClick(View v) {
                 CallTopic.renew(CallPairActivity.this);
-                CallListen.restart(CallPairActivity.this);
+                Relay.restart(CallPairActivity.this);
                 Toast.makeText(CallPairActivity.this, S.t("رمز جديد: امسحه من جديد بكل جوال"), Toast.LENGTH_LONG).show();
                 render();
             }

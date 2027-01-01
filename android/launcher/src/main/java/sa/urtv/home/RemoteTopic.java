@@ -4,15 +4,13 @@ import android.content.Context;
 import android.content.SharedPreferences;
 
 import java.security.SecureRandom;
-import java.util.Base64;
 
 /**
- * Bugami/AB_myTV «تحكم عن بعد»: this TV's secret name on ntfy for the owner's orders (the remote, open an app, block or unblock it) and the
- * key that signs them (RemoteAuth), both made here at random and shown only in the QR code of RemotePairActivity, behind the family PIN.
+ * Bugami/AB_myTV «تحكم عن بعد»: this TV's secret name on the public message servers (Relay) for the owner's orders (the remote, open an
+ * app, block or unblock it) and the key that seals them (Sealed), both made here at random and shown only in the QR code of RemotePairActivity, behind the family PIN.
  * «مفتاح جديد» makes both again: a phone paired before can no longer give orders. Off until the owner opens that screen once.
  */
 public final class RemoteTopic {
-    public static final String SERVER = "https://ntfy.sh/";
     static final String PAGE = "https://bugami.github.io/AB_myTV/remote/";
     private static final String ABC = "abcdefghijkmnpqrstuvwxyz23456789";
 
@@ -37,8 +35,6 @@ public final class RemoteTopic {
         SecureRandom r = new SecureRandom();
         StringBuilder t = new StringBuilder("abtr-");
         for (int i = 0; i < 24; i++) t.append(ABC.charAt(r.nextInt(ABC.length())));
-        byte[] k = new byte[32];
-        r.nextBytes(k);
-        p.edit().putString("topic", t.toString()).putString("key", Base64.getUrlEncoder().withoutPadding().encodeToString(k)).commit();
+        p.edit().putString("topic", t.toString()).putString("key", Sealed.newKey()).commit();
     }
 }

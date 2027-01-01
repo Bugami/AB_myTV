@@ -12,8 +12,7 @@ public final class HomeApp extends Application {
         // (the home then starts without that part) and only the step and the class name are logged (UrTVCrash)
         try { MuteKeep.start(this); } catch (RuntimeException e) { startStep("mutekeep", e); }
         try { BetaNotes.hookCrashes(this); } catch (RuntimeException e) { startStep("betanotes", e); }
-        try { CallListen.start(this); } catch (RuntimeException e) { startStep("call", e); }   // Bugami/AB_myTV «اتصال من الجوال»
-        try { sa.urtv.home.phone.RemoteListen.start(this); } catch (RuntimeException e) { startStep("remote", e); }   // Bugami/AB_myTV «تحكم عن بعد»   // 4.3.3: the class name of a crash, for the beta note (BetaNotes)
+        try { Relay.start(this); } catch (RuntimeException e) { startStep("relay", e); }   // Bugami/AB_myTV «اتصال من الجوال» and «تحكم عن بعد»   // 4.3.3: the class name of a crash, for the beta note (BetaNotes)
         ZoneFix.logger = line -> android.util.Log.i("UrTVZone", line);   // issue #55: one line when the page corrects the TV's zone data
     }
 

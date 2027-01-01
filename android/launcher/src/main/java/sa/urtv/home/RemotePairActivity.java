@@ -15,7 +15,6 @@ import android.widget.Toast;
 
 import sa.urtv.home.phone.QrCode;
 import sa.urtv.home.phone.QrView;
-import sa.urtv.home.phone.RemoteListen;
 
 /**
  * Bugami/AB_myTV «تحكم عن بعد»: the QR code that pairs the owner's phone for the remote, opening apps and their locks from anywhere
@@ -46,7 +45,7 @@ public class RemotePairActivity extends Activity {
         if (!Parental.pin(this).isSet()) { noPin(); return; }
         Parental.confirm(this, Parental.adhanFirst(this), S.t("تحكم عن بعد"), new Runnable() {
             @Override public void run() {
-                if (!RemoteTopic.on(RemotePairActivity.this)) { RemoteTopic.setOn(RemotePairActivity.this, true); RemoteListen.restart(RemotePairActivity.this); }
+                if (!RemoteTopic.on(RemotePairActivity.this)) { RemoteTopic.setOn(RemotePairActivity.this, true); Relay.restart(RemotePairActivity.this); }
                 render();
             }
         }, new Runnable() { @Override public void run() { finish(); } });
@@ -76,13 +75,13 @@ public class RemotePairActivity extends Activity {
         final boolean on = RemoteTopic.on(this);
         side.addView(text(on ? S.t("التحكم يعمل") : S.t("التحكم متوقف"), 17, "Medium", on ? GOLD : RED, Dir.start()), lp(dp(14)));
         View toggle = button(on ? S.t("إيقاف التحكم") : S.t("تشغيل التحكم"), on ? RED : GOLD, new View.OnClickListener() {
-            @Override public void onClick(View v) { RemoteTopic.setOn(RemotePairActivity.this, !on); RemoteListen.restart(RemotePairActivity.this); render(); }
+            @Override public void onClick(View v) { RemoteTopic.setOn(RemotePairActivity.this, !on); Relay.restart(RemotePairActivity.this); render(); }
         });
         side.addView(toggle, buttonLp());
         side.addView(button(S.t("مفتاح جديد"), TEXT, new View.OnClickListener() {
             @Override public void onClick(View v) {
                 RemoteTopic.renew(RemotePairActivity.this);
-                RemoteListen.restart(RemotePairActivity.this);
+                Relay.restart(RemotePairActivity.this);
                 Toast.makeText(RemotePairActivity.this, S.t("مفتاح جديد: امسحه من جديد بجوالك"), Toast.LENGTH_LONG).show();
                 render();
             }

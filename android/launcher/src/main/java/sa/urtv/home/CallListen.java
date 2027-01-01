@@ -5,84 +5,37 @@ import android.content.Intent;
 
 import org.json.JSONObject;
 
-import java.io.BufferedReader;
-import java.io.InputStreamReader;
-import java.net.HttpURLConnection;
-import java.net.URL;
-import java.nio.charset.StandardCharsets;
-
 /**
- * Bugami/AB_myTV «اتصال من الجوال»: one thread in the home's process that keeps a stream open to this TV's topic on ntfy (CallTopic) and
- * opens CallActivity over whatever plays when a phone calls (the home app may start a screen from behind, as MessageActivity does).
- * A message older than a minute is not a call any more; «bye» from the phone closes the call. Network errors wait 5 s, then up to a minute.
+ * Bugami/AB_myTV «اتصال من الجوال»: what comes on this TV's call name (Relay): a paired phone's call opens CallActivity over whatever plays
+ * (the home app may start a screen from behind, as MessageActivity does), its «bye» closes it. Only messages sealed with the TV's key
+ * (Sealed) and made in the last 90 s count; the TV's answer goes back sealed the same way.
  */
-final class CallListen implements Runnable {
-    private static final long FRESH_S = 60;
-    private static Thread thread;
-    private static Context app;
-    private static volatile int gen;
-    private final int mine;
+final class CallListen {
+    private static Sealed sealed;
+    private static String sealedKey = "";
 
-    private CallListen(int mine) { this.mine = mine; }
+    private CallListen() {}
 
-    static synchronized void start(Context c) {
-        app = c.getApplicationContext();
-        if (thread != null && thread.isAlive()) return;
-        thread = new Thread(new CallListen(++gen), "UrTVCall");
-        thread.setDaemon(true);
-        thread.start();
+    private static synchronized Sealed box(Context c) {
+        String k = CallTopic.key(c);
+        if (sealed == null || !k.equals(sealedKey)) { sealed = new Sealed(k); sealedKey = k; }
+        return sealed;
     }
 
-    /** after «رمز جديد» or the switch: the stream on the old name stops, a new one starts (or none, switched off) */
-    static synchronized void restart(Context c) {
-        gen++;
-        if (thread != null) thread.interrupt();
-        thread = null;
-        start(c);
-    }
-
-    @Override public void run() {
-        String last = String.valueOf(System.currentTimeMillis() / 1000 - 20);
-        long wait = 5000;
-        while (mine == gen) {
-            if (!CallTopic.on(app)) { pause(60000); continue; }
-            String topic = CallTopic.topic(app);
-            HttpURLConnection h = null;
-            try {
-                h = (HttpURLConnection) new URL(CallTopic.SERVER + topic + "/json?since=" + last).openConnection();
-                h.setConnectTimeout(15000);
-                h.setReadTimeout(150000);   // ntfy sends a keepalive every 45 s
-                h.setRequestProperty("User-Agent", "AB_myTV");
-                BufferedReader r = new BufferedReader(new InputStreamReader(h.getInputStream(), StandardCharsets.UTF_8));
-                wait = 5000;
-                String line;
-                while (mine == gen && (line = r.readLine()) != null) {
-                    JSONObject e = new JSONObject(line);
-                    if (!"message".equals(e.optString("event"))) continue;
-                    last = e.optString("id", last);
-                    if (System.currentTimeMillis() / 1000 - e.optLong("time") > FRESH_S) continue;
-                    handle(e.optString("message"));
-                }
-            } catch (Exception e) {
-                if (mine != gen) return;
-                pause(wait);
-                wait = Math.min(60000, wait * 2);
-            } finally {
-                if (h != null) h.disconnect();
-            }
-        }
-    }
-
-    private static void handle(String message) {
+    static void message(Context app, String payload) {
+        if (!CallTopic.on(app)) return;
+        String text = box(app).open(payload);
+        if (text == null) return;   // not sealed with our key: not from a paired phone, or our own answer's echo
         JSONObject m;
-        try { m = new JSONObject(message); } catch (Exception e) { return; }
+        try { m = new JSONObject(text); } catch (Exception e) { return; }
         String t = m.optString("t"), id = m.optString("id");
-        if (id.isEmpty() || id.length() > 40) return;
+        if (id.isEmpty() || id.length() > 40 || "tv".equals(m.optString("from"))) return;
+        if (!box(app).fresh(m.optLong("ts"), t + ":" + id, System.currentTimeMillis())) return;
         if ("offer".equals(t) && m.optString("sdp").length() > 20) {
-            wake();
-            app.startActivity(new Intent(app, CallActivity.class).putExtra(CallActivity.EXTRA_OFFER, message)
+            wake(app);
+            app.startActivity(new Intent(app, CallActivity.class).putExtra(CallActivity.EXTRA_OFFER, text)
                     .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK | Intent.FLAG_ACTIVITY_SINGLE_TOP));
-        } else if ("bye".equals(t) && !"tv".equals(m.optString("from"))) {
+        } else if ("bye".equals(t)) {
             CallActivity.bye(id);
         }
     }
@@ -92,7 +45,7 @@ final class CallListen implements Runnable {
      * screen back on if it had only dimmed. Held 10 s; the call screen then keeps the screen on by itself.
      */
     @SuppressWarnings("deprecation")
-    private static void wake() {
+    private static void wake(Context app) {
         try {
             android.os.PowerManager pm = (android.os.PowerManager) app.getSystemService(Context.POWER_SERVICE);
             if (pm == null) return;
@@ -100,26 +53,12 @@ final class CallListen implements Runnable {
         } catch (RuntimeException ignored) { }
     }
 
-    /** one message to this TV's topic (the answer, or «bye» from the TV), off the main thread */
-    static void send(Context c, final String message) {
-        final String topic = CallTopic.topic(c);
-        new Thread(new Runnable() { @Override public void run() {
-            HttpURLConnection h = null;
-            try {
-                // ntfy's GET publish (/TOPIC/publish?message=), as the phone pages publish
-                h = (HttpURLConnection) new URL(CallTopic.SERVER + topic + "/publish?message=" + java.net.URLEncoder.encode(message, "UTF-8")).openConnection();
-                h.setConnectTimeout(15000);
-                h.setReadTimeout(15000);
-                h.setRequestProperty("User-Agent", "AB_myTV");
-                h.getResponseCode();
-            } catch (Exception ignored) {
-            } finally {
-                if (h != null) h.disconnect();
-            }
-        } }, "UrTVCallSend").start();
-    }
-
-    private static void pause(long ms) {
-        try { Thread.sleep(ms); } catch (InterruptedException ignored) { }
+    /** a message from the TV (the answer, or «bye» from the TV) to the phone, sealed; the TV's time goes in it */
+    static void send(Context c, String message) {
+        try {
+            JSONObject m = new JSONObject(message).put("ts", System.currentTimeMillis()).put("from", "tv");
+            String s = box(c).seal(m.toString());
+            if (s != null) Relay.send(Relay.callName(c), s);
+        } catch (Exception ignored) { }
     }
 }
