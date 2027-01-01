@@ -82,11 +82,14 @@ for (const [w, h] of [[1920, 1080], [960, 540]]) {
   check('the home: the weather short, a picture and the temperature only', r.icon && /^[٠-٩]+°$/.test(r.wx), JSON.stringify(r));
   const g = await p.evaluate(() => { fbTop(250); fbPills(156); fbClockAt(1500, 80, 1820, 200);
     return fbRects().split(';').reduce((a, x) => { const [k, v] = x.split(':'); a[k] = v.split(',').map(Number); return a; }, {}); });
-  // in CSS px of a 1920-wide page: the weather on the clock's line just before it (the clock from x 1500, y 80 to 200); the prayers
-  // from y 200 at the end side; the verse wide under them, all of it above y 760 (the tray of seven tiles starts at 819)
-  check('the home: the weather beside the clock, the prayers up at the end side, the verse and its tafsir wide under them, clear of the tray',
-    Math.abs(g.wx[0] + g.wx[2] - 1472) <= 2 && Math.abs(g.wx[1] + g.wx[3] / 2 - 140) <= 2 && g.pr[0] === 120 && g.pr[1] === 200
-      && g.mt[1] >= g.pr[1] + g.pr[3] + 16 && g.mt[2] >= 1600 && g.mt[1] + g.mt[3] <= 760, JSON.stringify(g));
+  // in CSS px of a 1920-wide page: the weather on the clock's line just before it (the clock from x 1500, y 80 to 200); the prayers in one
+  // row across the screen under the header (from 250); the verse or the hadith with its explanation under them, down to 700 at most
+  check('the home: the weather beside the clock, the prayers in a row under it, the verse and its explanation filling the rest above the tray',
+    Math.abs(g.wx[0] + g.wx[2] - 1472) <= 2 && Math.abs(g.wx[1] + g.wx[3] / 2 - 140) <= 2 && g.pr[0] === 120 && g.pr[1] === 256 && g.pr[2] >= 1600 && g.pr[3] <= 110
+      && g.mt[1] >= g.pr[1] + g.pr[3] + 12 && g.mt[2] >= 1600 && g.mt[3] >= 300 && g.mt[1] + g.mt[3] <= 701, JSON.stringify(g));
+  const row = await p.evaluate(() => { const li = [...document.querySelectorAll('#fb-pr .fpl li')].map(e => e.getBoundingClientRect());
+    return li.length === 5 && li.every(r => Math.abs(r.top - li[0].top) < 2); });
+  check('the five prayers side by side on one line', row);
   // every verse the home can show: on two lines at most, and its tafsir whole in its column (a step smaller if need be, fbFitQuotes)
   await p.evaluate(() => Promise.all([document.fonts.load('36px UthmanicHafs', VERSES[0].text), document.fonts.load('36px Thmanyah', 'قال')]));
   const fit = await p.evaluate(() => {
@@ -95,13 +98,13 @@ for (const [w, h] of [[1920, 1080], [960, 540]]) {
       c.innerHTML = `<div class="fqs2"><div class="fq"><span class="fqw">قال الله تعالى</span><span class="fqt"><span class="orn">﴿</span><span class="qt">${v.text}</span><span class="orn">﴾</span></span><span class="fqs">${v.surah}</span></div>`
         + `<div class="fq fqx"><span class="fqw">التفسير الميسر</span><span class="fqe">${v.tafsir}</span></div></div>`;
       fbFitQuotes();
-      c.querySelectorAll('.fq').forEach(q => { const t = q.querySelector('.fqt'); if ((t && textLines(t) > 2) || q.scrollHeight > q.clientHeight + 1) bad.push(v.surah + ' ' + v.ayah); });
+      c.querySelectorAll('.fq').forEach(q => { const t = q.querySelector('.fqt'); if ((t && textLines(t) > 3) || q.scrollHeight > q.clientHeight + 1) bad.push(v.surah + ' ' + v.ayah); });
     });
     SHARH_S.forEach((h, i) => {   // and every saying: three lines at most, its explanation whole
       c.innerHTML = `<div class="fqs2"><div class="fq fqh"><span class="fqw">حديث شريف</span><span class="fqt">${h.t}</span><span class="fqs">${h.s}</span></div>`
         + `<div class="fq fqx"><span class="fqw">الشرح</span><span class="fqe">${h.e}</span></div></div>`;
       fbFitQuotes();
-      c.querySelectorAll('.fq').forEach(q => { const t = q.querySelector('.fqt'); if ((t && textLines(t) > 3) || q.scrollHeight > q.clientHeight + 1) bad.push('hadith ' + i + ' ' + h.t.slice(0, 30)); });
+      c.querySelectorAll('.fq').forEach(q => { const t = q.querySelector('.fqt'); if ((t && textLines(t) > 4) || q.scrollHeight > q.clientHeight + 1) bad.push('hadith ' + i + ' ' + h.t.slice(0, 30)); });
     });
     fbRender();
     return {bad, n: VERSES_TS.length, h: SHARH_S.length}; });

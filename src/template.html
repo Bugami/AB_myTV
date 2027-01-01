@@ -710,7 +710,15 @@
      the verse and the hadith in one wide card under them, as on the first version of this home */
   html.ab #fb{--k:1.15}
   html.ab #fb h3{font-size:calc(var(--u)*32)}
-  html.ab #fb-pr{top:calc(var(--u)*(var(--fp,156) + 44));height:calc(var(--u)*(524 - 44 - var(--fp,156)));inset-inline-start:auto;inset-inline-end:calc(var(--u)*120);width:calc(var(--u)*480)}
+  /* the prayers in one row across the screen under the clock, the verse or the hadith with its explanation in all the room under them,
+     down to 700 (the app's name shows from 712 over a tray of five) */
+  html.ab #fb-pr{top:calc(var(--u)*(var(--ft,250) + 6));height:calc(var(--u)*108);inset-inline:calc(var(--u)*120);width:auto}
+  html.ab #fb-pr h3{display:none}
+  html.ab #fb-pr-c{padding:calc(var(--u)*10) calc(var(--u)*16)}
+  html.ab #fb-pr .fpl{flex-direction:row;gap:calc(var(--u)*12);height:100%}
+  html.ab #fb-pr .fpl li{flex:1;display:grid;grid-template-columns:auto auto;justify-content:center;align-content:center;column-gap:calc(var(--u)*10);row-gap:calc(var(--u)*2);height:auto;padding:calc(var(--u)*6);font-size:calc(var(--u)*26)}
+  html.ab #fb-pr .fpl li b{flex:none}
+  html.ab #fb-pr .fpl .fpt{grid-column:1 / -1;text-align:center;font-size:calc(var(--u)*34);font-weight:600}
   /* the weather: short, on the clock's line just before it (--cl, --cy: fbClockAt) */
   html.ab #fb-wx{inset-inline-start:calc(var(--u)*(1920 - var(--cl,1400) + 28));inset-inline-end:auto;width:auto;top:calc(var(--u)*(var(--cy,150) - 50));height:calc(var(--u)*100)}
   html.ab #fb-wx h3{display:none}
@@ -719,17 +727,17 @@
   html.ab .fwq .fwi{display:inline-flex;width:calc(var(--u)*64);height:calc(var(--u)*64)}
   html.ab .fwq .fwi svg{width:100%;height:100%}
   html.ab .fwq b{font-size:calc(var(--u)*58);font-weight:300;line-height:1;text-shadow:0 2px 6px rgba(0,0,0,.5)}
-  html.ab #fb-mt{inset-inline:calc(var(--u)*120);width:auto;top:calc(var(--u)*544);height:calc(var(--u)*216)}
+  html.ab #fb-mt{inset-inline:calc(var(--u)*120);width:auto;top:calc(var(--u)*(var(--ft,250) + 132));height:calc(var(--u)*(700 - 132 - var(--ft,250)))}
   html.ab #fb-mt h3{display:none}
-  html.ab #fb-mt-c{padding:calc(var(--u)*16) calc(var(--u)*24)}
+  html.ab #fb-mt-c{padding:calc(var(--u)*20) calc(var(--u)*28)}
   html.ab .fqs2{gap:calc(var(--u)*32)}
   html.ab .fq{gap:calc(var(--u)*6)}
-  html.ab .fqw{font-size:calc(var(--u)*24)}
-  html.ab .fqt{font-size:calc(var(--u)*36);line-height:1.5;-webkit-line-clamp:2}
+  html.ab .fqw{font-size:calc(var(--u)*27)}
+  html.ab .fqt{font-size:calc(var(--u)*46);line-height:1.5;-webkit-line-clamp:3}
   html.ab .fqt .qt{font-size:1.1em;line-height:1.45}
-  html.ab .fqh .fqt{-webkit-line-clamp:3;line-height:1.45}
-  html.ab .fqs{font-size:calc(var(--u)*21)}
-  html.ab .fqe{font-size:calc(var(--u)*24);line-height:1.6;color:rgba(255,253,246,.86);white-space:normal}
+  html.ab .fqh .fqt{-webkit-line-clamp:4;line-height:1.45}
+  html.ab .fqs{font-size:calc(var(--u)*24)}
+  html.ab .fqe{font-size:calc(var(--u)*31);line-height:1.6;color:rgba(255,253,246,.88);white-space:normal}
   /* ---- «المباريات» (#matchpage=1): the light look, sand paper and white cards, a green ring for the focus */
   html.mpage .stage,html.mpage .photo,html.mpage .veil,html.mpage .grain,html.mpage .top-veil,html.mpage .bottom-veil,html.mpage .dimmer,html.mpage #credit,html.mpage .adbar{display:none}
   html.mpage,html.mpage body{background:#F4F2EC}
@@ -3700,8 +3708,8 @@ const quoteTurn = () => CONFIG.verseMin ? Math.floor(Date.now() / (CONFIG.verseM
 // HadeethEnc (SHARH, assets/shared/sharh.json through src/build.py; with none, verses only)
 const SHARH = __SHARH__;
 const VERSES_T = VERSES.filter(v => v.tafsir && !/…$/.test(v.tafsir));
-const VERSES_TS = VERSES_T.filter(v => v.text.split(/\s+/).length <= 20);   // short enough for the home's wide card
-const SHARH_S = SHARH.filter(h => h.t.length <= 170);   // the home's: three lines at most in its half of the card
+const VERSES_TS = VERSES_T.filter(v => v.text.split(/\s+/).length <= 24);   // short enough for the home's wide card
+const SHARH_S = SHARH.filter(h => h.t.length <= 200);   // the home's: four lines at most in its half of the card
 const abHadithTurn = n => SHARH.length > 0 && (!VERSES_T.length || n % 2 === 1);
 function quoteExplained(card){
   const n = quoteTurn(), half = SHARH.length && VERSES_T.length ? Math.floor(n / 2) : n;
@@ -4471,14 +4479,14 @@ function textLines(e){
 function fbFitQuotes(){
   document.querySelectorAll('#fb-mt-c .fqt').forEach(e => {
     e.style.fontSize = '';
-    const hadith = !!e.closest('.fqh'), sizes = hadith ? [30, 28, 26, 24, 22] : [32, 29, 26], lines = hadith ? 3 : 2;   // a saying: smaller, up to three lines
-    if(hadith) e.style.fontSize = 'calc(var(--u)*32)';
+    const hadith = !!e.closest('.fqh'), sizes = hadith ? [40, 36, 33, 30, 27] : [42, 38, 34, 31, 28], lines = hadith ? 4 : 3;   // a saying: smaller, up to four lines
+    if(hadith) e.style.fontSize = 'calc(var(--u)*42)';
     for(const px of sizes){ if(textLines(e) <= lines) break; e.style.fontSize = `calc(var(--u)*${px})`; }
   });
   document.querySelectorAll('#fb-mt-c .fqe').forEach(e => {   // the explanation: a step smaller until it fits its column, never cut
     e.style.fontSize = '';
     const col = e.closest('.fq');
-    for(const px of [24, 22, 20, 18]){ e.style.fontSize = `calc(var(--u)*${px})`; if(col.scrollHeight <= col.clientHeight + 1) break; }
+    for(const px of [31, 29, 27, 25, 23, 21, 19]){ e.style.fontSize = `calc(var(--u)*${px})`; if(col.scrollHeight <= col.clientHeight + 1) break; }
   });
 }
 function fbRender(){
