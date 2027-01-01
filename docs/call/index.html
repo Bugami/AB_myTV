@@ -93,7 +93,8 @@ function iceServers(){
   return ice;
 }
 async function post(msg){
-  await fetch(SERVER + topic, {method: 'POST', body: JSON.stringify(msg)});
+  const r = await fetch(SERVER + topic, {method: 'POST', body: JSON.stringify(msg)});
+  if(!r.ok) throw new Error('HTTP ' + r.status);
 }
 async function camera(){
   if(stream) stream.getTracks().forEach(t => t.stop());
@@ -148,9 +149,11 @@ async function call(){
   await pc.setLocalDescription(offer);
   say('يجهّز الاتصال…');
   await iceDone();
-  try{
-    await post({t: 'offer', id: callId, n: store.get('name') || $('name').value.trim(), ice: iceServers(), sdp: await packFit(pc.localDescription.sdp)});
-  }catch(e){ say('ما فيه إنترنت؟ ما قدر يوصل للتلفزيون'); hangup(false); return; }
+  let body;
+  try{ body = {t: 'offer', id: callId, n: store.get('name') || $('name').value.trim(), ice: iceServers(), sdp: await packFit(pc.localDescription.sdp)}; }
+  catch(e){ say('متصفحك ما يدعم هذي الصفحة: افتحها في Chrome أو Safari المحدّث (' + (e && e.message || e) + ')'); hangup(false); return; }
+  try{ await post(body); }
+  catch(e){ say('ما قدر يوصل لخادم الاتصال ntfy.sh (' + (e && e.message || e) + '). جرّب تفتح ntfy.sh في المتصفح'); hangup(false); return; }
   say('يرن على التلفزيون…');
   timer = setTimeout(() => { if(pc && pc.connectionState !== 'connected'){ say('التلفزيون ما رد: يمكن مطفي أو الاستقبال متوقف'); hangup(true); } }, 35000);
   $('call').textContent = 'إنهاء';
