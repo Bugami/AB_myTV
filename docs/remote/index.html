@@ -45,7 +45,7 @@
 </div>
 <div id="main" style="display:flex;flex-direction:column;gap:14px">
   <div id="status">يتصل بالتلفزيون…</div>
-  <p id="keysNote" class="warn hide">الأسهم و«موافق» ما توصل داخل التطبيقات الثانية (مثل يوتيوب) حتى تشغّل في التلفزيون: الإعدادات ← النظام ← إمكانية الوصول ← «مؤقت النوم».</p>
+  <p id="keysNote" class="warn hide">الأسهم و«موافق» ما توصل داخل التطبيقات الثانية (مثل يوتيوب) حتى تشغّل في التلفزيون خدمة «تلفزيونك: إطفاء الشاشة»: مركز التحكم ← «أطفئ الآن» ← فعّلها.</p>
   <div class="pad">
     <span></span><button class="ar" data-k="up" aria-label="فوق">▲</button><span></span>
     <button class="ar" data-k="left" aria-label="يسار">◀</button><button class="ok" data-k="ok">موافق</button><button class="ar" data-k="right" aria-label="يمين">▶</button>
@@ -90,7 +90,7 @@ async function order(c, a = ''){
   return p;
 }
 const CODES = {opened: 'انفتح', done: 'تم', no_pin: 'حط رقمًا سريًا للرقابة الأبوية في التلفزيون أولًا', not_found: 'التطبيق مو موجود',
-  failed: 'ما قدر', service_off: 'شغّل «مؤقت النوم» في إمكانية الوصول بالتلفزيون', other_app_limited: 'ما يوصل داخل هذا التطبيق'};
+  failed: 'ما قدر', service_off: 'شغّل في التلفزيون خدمة «تلفزيونك: إطفاء الشاشة» (مركز التحكم ← «أطفئ الآن»)', other_app_limited: 'ما يوصل داخل هذا التطبيق'};
 const say = t => { $('status').textContent = t; };
 
 function render(st){
