@@ -202,6 +202,13 @@ $('diag').onclick = async () => {
   await step('GET topic json', async () => { const r = await fetch(SERVER + tp + '/json?poll=1&since=1m'); return r.status; });
   await step('POST short', async () => { const r = await fetch(SERVER + tp, {method: 'POST', body: JSON.stringify({t: 'diag'})}); return r.status; });
   await step('GET publish', async () => { const r = await fetch(SERVER + tp + '/publish?message=' + encodeURIComponent(JSON.stringify({t: 'diag', x: 'a'.repeat(3000)}))); return r.status; });
+  // the same sent without reading the answer (no-cors), then looked for: did the server keep it?
+  const mark = 'diag' + Date.now().toString(36);
+  await step('POST no-cors', async () => { await fetch(SERVER + tp, {method: 'POST', mode: 'no-cors', body: JSON.stringify({t: 'diag', m: mark + 'p'})}); return 'sent'; });
+  await step('GET publish no-cors', async () => { await fetch(SERVER + tp + '/publish?message=' + encodeURIComponent(JSON.stringify({t: 'diag', m: mark + 'g'})), {mode: 'no-cors'}); return 'sent'; });
+  await new Promise(r => setTimeout(r, 1500));
+  await step('kept on server', async () => { const r = await fetch(SERVER + tp + '/json?poll=1&since=2m'); const t = await r.text();
+    return 'POST ' + (t.includes(mark + 'p') ? 'yes' : 'no') + ', GET ' + (t.includes(mark + 'g') ? 'yes' : 'no'); });
   await step('POST 3 KB', async () => { const r = await fetch(SERVER + tp, {method: 'POST', body: JSON.stringify({t: 'diag', x: 'a'.repeat(3000)})}); return r.status; });
   try{
     const p = new RTCPeerConnection({iceServers: iceServers()}); p.addTransceiver('video'); p.addTransceiver('audio');
