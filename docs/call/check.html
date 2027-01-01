@@ -1,0 +1,59 @@
+<!doctype html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>فحص خوادم الاتصال</title>
+<!-- Bugami/AB_myTV: which free message servers this phone can send to and hear back from (ntfy.sh refused the owner's phone): each one
+     gets a message on a random name and must bring it back. Nothing is kept. -->
+<style>
+  body{margin:0;padding:16px;background:#101418;color:#f1f4f7;font-family:-apple-system,"Segoe UI",Tahoma,sans-serif}
+  h1{font-size:20px}
+  button{font:inherit;font-size:18px;padding:14px;border-radius:14px;border:0;background:#2fae66;color:#fff;width:100%}
+  pre{white-space:pre-wrap;direction:ltr;text-align:left;background:#1a2027;border:1px solid #2a333d;border-radius:12px;padding:10px;font-size:13px}
+</style>
+<script src="https://cdn.jsdelivr.net/npm/mqtt@5.10.1/dist/mqtt.min.js"></script>
+</head>
+<body>
+<h1>فحص خوادم الاتصال</h1>
+<button id="go">ابدأ الفحص</button>
+<pre id="out">اضغط «ابدأ الفحص» وانتظر تقريبًا ٢٠ ثانية، ثم صوّر النتيجة.</pre>
+<script>
+'use strict';
+const out = document.getElementById('out'), lines = [];
+const log = s => { lines.push(s); out.textContent = lines.join('\n'); };
+const BROKERS = ['wss://broker.emqx.io:8084/mqtt', 'wss://broker.hivemq.com:8884/mqtt', 'wss://test.mosquitto.org:8081/mqtt', 'wss://public.mqtthq.com:8084/mqtt'];
+function mqttTry(url){
+  return new Promise(res => {
+    const t0 = Date.now(), topic = 'abtv-check/' + Math.random().toString(36).slice(2), word = 'w' + Date.now();
+    let done = false, c;
+    const end = s => { if(done) return; done = true; try{ c.end(true); }catch(e){} res(s + ' (' + (Date.now() - t0) + ' ms)'); };
+    setTimeout(() => end('TIMEOUT'), 9000);
+    try{
+      if(typeof mqtt === 'undefined') return end('NO mqtt.js (cdn.jsdelivr.net blocked?)');
+      c = mqtt.connect(url, {connectTimeout: 8000, reconnectPeriod: 0, clean: true});
+      c.on('connect', () => { c.subscribe(topic, e => { if(e) return end('SUB ERROR ' + e.message); c.publish(topic, word); }); });
+      c.on('message', (t, m) => { if(m.toString() === word) end('OK: sent and heard back'); });
+      c.on('error', e => end('ERROR ' + (e && e.message || e)));
+    }catch(e){ end('ERROR ' + e.message); }
+  });
+}
+async function ntfyTry(base){
+  const t0 = Date.now(), topic = 'abtv-check-' + Math.random().toString(36).slice(2), word = 'w' + Date.now();
+  try{
+    const r = await fetch(base + topic, {method: 'POST', body: word});
+    const p = await fetch(base + topic + '/json?poll=1');
+    const txt = await p.text();
+    return 'POST ' + r.status + ', back: ' + (txt.includes(word) ? 'yes' : 'no') + ' (' + (Date.now() - t0) + ' ms)';
+  }catch(e){ return 'ERROR ' + (e && e.message || e) + ' (' + (Date.now() - t0) + ' ms)'; }
+}
+document.getElementById('go').onclick = async () => {
+  lines.length = 0;
+  log('ua: ' + navigator.userAgent.replace(/^Mozilla\/5\.0 /, '').slice(0, 80));
+  for(const b of ['https://ntfy.sh/', 'https://ntfy.envs.net/']) log(b + ' -> ' + await ntfyTry(b));
+  for(const b of BROKERS) log(b + ' -> ' + await mqttTry(b));
+  log('done');
+};
+</script>
+</body>
+</html>
