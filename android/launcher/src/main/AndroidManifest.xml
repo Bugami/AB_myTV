@@ -325,6 +325,20 @@
 
         <!-- «أرسل تقرير» of the screensaver's settings: a few lines (the versions, Android, WebView) and a QR code to docs/share; nothing personal, nothing sent from here -->
         <!-- 4.3 #53: a paired phone's short message, over what plays (see-through), 20 s; not exported: only the phone code starts it -->
+        <!-- Bugami/AB_myTV «اتصال من الجوال»: a phone's call over whatever plays (CallListen starts it; ours only) and the QR code to pair a phone -->
+        <activity
+            android:name=".CallActivity"
+            android:exported="false"
+            android:excludeFromRecents="true"
+            android:launchMode="singleTop"
+            android:taskAffinity="sa.urtv.home.call"
+            android:screenOrientation="landscape"
+            android:theme="@android:style/Theme.Black.NoTitleBar.Fullscreen" />
+        <activity
+            android:name=".CallPairActivity"
+            android:exported="false"
+            android:screenOrientation="landscape"
+            android:theme="@android:style/Theme.Material.NoActionBar" />
         <activity
             android:name=".MessageActivity"
             android:exported="false"

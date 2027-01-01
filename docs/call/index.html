@@ -1,0 +1,191 @@
+<!doctype html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="اتصل بالتلفزيون">
+<meta name="theme-color" content="#0d1a14">
+<title>اتصل بالتلفزيون</title>
+<!-- Bugami/AB_myTV «اتصال من الجوال», the phone's side: the TV's secret name comes after the # from its QR code (CallPairActivity) and is
+     kept in this phone only; «اتصل» sends the call's offer to that name on ntfy, the TV answers there by itself, and the picture and the
+     voice go to the TV encrypted (WebRTC). Android in Chrome, iPhone in Safari; nothing to install. -->
+<style>
+  :root{--bg:#0d1a14;--card:#15271e;--line:#24402f;--text:#f2f5f1;--sub:#a9bbb0;--go:#2fae66;--stop:#d9534f;--gold:#e3c27a}
+  *{box-sizing:border-box}
+  html,body{margin:0;background:var(--bg);color:var(--text);font-family:-apple-system,"Segoe UI",Tahoma,sans-serif;min-height:100%}
+  body{padding:max(16px,env(safe-area-inset-top)) 16px max(20px,env(safe-area-inset-bottom));display:flex;flex-direction:column;gap:14px;min-height:100vh}
+  h1{margin:4px 0 0;font-size:22px;font-weight:600}
+  p{margin:0;color:var(--sub);line-height:1.6;font-size:15px}
+  .cam{position:relative;flex:1;min-height:46vh;border-radius:18px;overflow:hidden;background:#000;border:1px solid var(--line)}
+  video{width:100%;height:100%;object-fit:cover;transform:scaleX(-1);position:absolute;inset:0}
+  video.back{transform:none}
+  #state{position:absolute;inset-inline:0;bottom:12px;text-align:center;font-size:16px;text-shadow:0 1px 6px #000}
+  .row{display:flex;gap:10px}
+  button{flex:1;font:inherit;font-size:19px;font-weight:600;border:0;border-radius:14px;padding:16px;color:#fff;background:var(--go)}
+  button.stop{background:var(--stop)}
+  button.soft{background:var(--card);border:1px solid var(--line);font-size:16px;font-weight:500;flex:0 0 auto;padding:16px 18px}
+  button:disabled{opacity:.5}
+  label{display:block;font-size:14px;color:var(--sub);margin-bottom:6px}
+  input{width:100%;font:inherit;font-size:17px;padding:12px;border-radius:12px;border:1px solid var(--line);background:var(--card);color:var(--text)}
+  details{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:12px}
+  summary{cursor:pointer;color:var(--sub)}
+  details input{margin-bottom:8px;direction:ltr;text-align:left;font-size:14px}
+  .warn{color:var(--gold)}
+  .hide{display:none!important}
+</style>
+</head>
+<body>
+<h1>اتصل بالتلفزيون</h1>
+<div id="nopair" class="hide">
+  <p class="warn">هذي الصفحة ما تعرف تلفزيونك بعد. افتح في التلفزيون: تحكم من الجوال ← اتصال من الجوال بالصوت والصورة، وامسح الرمز بكاميرا جوالك.</p>
+</div>
+<div id="main">
+  <div>
+    <label for="name">اسمك (يظهر على التلفزيون)</label>
+    <input id="name" maxlength="30" placeholder="مثلًا: أبو عبدالله">
+  </div>
+  <div class="cam"><video id="me" autoplay playsinline muted></video><div id="state">اضغط «اتصل»</div></div>
+  <div class="row">
+    <button id="call">اتصل</button>
+    <button id="flip" class="soft" disabled title="الكاميرا الأمامية أو الخلفية">🔄</button>
+  </div>
+  <details>
+    <summary>إعدادات الاتصال من بيانات الجوال</summary>
+    <p style="margin:8px 0">إذا الاتصال يشتغل على الواي فاي وما يشتغل من بيانات الجوال، حط هنا بيانات خادم تمرير (TURN).</p>
+    <input id="turnUrl" placeholder="turn:example.com:3478" autocomplete="off">
+    <input id="turnUser" placeholder="username" autocomplete="off">
+    <input id="turnPass" placeholder="credential" autocomplete="off">
+  </details>
+</div>
+<script>
+'use strict';
+const SERVER = 'https://ntfy.sh/';
+const $ = id => document.getElementById(id);
+const store = {get: k => { try{ return localStorage.getItem('abtv.' + k) || ''; }catch(e){ return ''; } },
+               set: (k, v) => { try{ localStorage.setItem('abtv.' + k, v); }catch(e){} }};
+// the TV's name from the QR code (after #t=), kept here so the page on the home screen works without it
+const fromHash = (location.hash.match(/[#&]t=(abtv-[a-z0-9]{24})/) || [])[1];
+if(fromHash){ store.set('topic', fromHash); history.replaceState(null, '', location.pathname); }
+const topic = store.get('topic');
+if(!topic){ $('nopair').classList.remove('hide'); $('main').classList.add('hide'); }
+['name', 'turnUrl', 'turnUser', 'turnPass'].forEach(k => { $(k).value = store.get(k); $(k).addEventListener('change', () => store.set(k, $(k).value.trim())); });
+
+let pc = null, stream = null, es = null, callId = '', facing = 'user', timer = 0;
+const say = t => { $('state').textContent = t; };
+
+async function pack(s){
+  if(typeof CompressionStream !== 'function') return s;
+  const buf = await new Response(new Blob([s]).stream().pipeThrough(new CompressionStream('deflate-raw'))).arrayBuffer();
+  let bin = ''; new Uint8Array(buf).forEach(b => bin += String.fromCharCode(b));
+  return 'z:' + btoa(bin);
+}
+async function unpack(s){
+  if(!s.startsWith('z:')) return s;
+  const bin = Uint8Array.from(atob(s.slice(2)), c => c.charCodeAt(0));
+  return await new Response(new Blob([bin]).stream().pipeThrough(new DecompressionStream('deflate-raw'))).text();
+}
+function iceServers(){
+  const ice = [{urls: ['stun:stun.l.google.com:19302', 'stun:stun.cloudflare.com:3478']}];
+  const u = store.get('turnUrl');
+  if(u) ice.push({urls: u.split(/[\s,]+/).filter(Boolean), username: store.get('turnUser'), credential: store.get('turnPass')});
+  return ice;
+}
+async function post(msg){
+  await fetch(SERVER + topic, {method: 'POST', body: JSON.stringify(msg)});
+}
+async function camera(){
+  if(stream) stream.getTracks().forEach(t => t.stop());
+  stream = await navigator.mediaDevices.getUserMedia({
+    audio: {echoCancellation: true, noiseSuppression: true},
+    video: {facingMode: facing, width: {ideal: 1280}, height: {ideal: 720}}});
+  $('me').srcObject = stream;
+  $('me').classList.toggle('back', facing !== 'user');
+  return stream;
+}
+// ntfy keeps a message to 4 KB: when the SDP is still too long packed, the candidates that matter least go first (TCP, then IPv6)
+async function packFit(sdp){
+  let s = await pack(sdp);
+  const drop = [l => / tcp /i.test(l), l => /^a=candidate:\S+ \d+ \S+ \d+ [0-9a-f]*:[0-9a-f:]+ /i.test(l)];
+  for(const d of drop){
+    if(s.length <= 3600) break;
+    sdp = sdp.split('\r\n').filter(l => !(l.startsWith('a=candidate') && d(l))).join('\r\n');
+    s = await pack(sdp);
+  }
+  return s;
+}
+function iceDone(){
+  return new Promise(res => {
+    if(pc.iceGatheringState === 'complete') return res();
+    const t = setTimeout(res, 3500);
+    pc.addEventListener('icegatheringstatechange', () => { if(pc.iceGatheringState === 'complete'){ clearTimeout(t); res(); } });
+  });
+}
+async function call(){
+  if(!topic) return;
+  $('call').disabled = true;
+  say('يشغّل الكاميرا…');
+  try{ await camera(); }catch(e){ say('اسمح للصفحة بالكاميرا والمايك من إعدادات المتصفح'); $('call').disabled = false; return; }
+  callId = Math.random().toString(36).slice(2, 12) + Date.now().toString(36);
+  pc = new RTCPeerConnection({iceServers: iceServers()});
+  stream.getTracks().forEach(t => pc.addTrack(t, stream));
+  pc.onconnectionstatechange = () => {
+    const s = pc.connectionState;
+    if(s === 'connected'){ clearTimeout(timer); say('متصل: يشوفونك ويسمعونك الحين'); }
+    else if(s === 'failed'){ say('انقطع الاتصال. إذا كنت على بيانات الجوال، شوف «إعدادات الاتصال من بيانات الجوال»'); hangup(false); }
+    else if(s === 'disconnected') say('الاتصال ضعيف…');
+  };
+  // the TV's answer on the same name; only ours (callId), only from now on
+  es = new EventSource(SERVER + topic + '/sse?since=' + Math.floor(Date.now() / 1000 - 2));
+  es.onmessage = async ev => {
+    let m; try{ m = JSON.parse(JSON.parse(ev.data).message); }catch(e){ return; }
+    if(m.id !== callId) return;
+    if(m.t === 'answer' && pc && !pc.currentRemoteDescription){ say('التلفزيون رد، يتصل…'); await pc.setRemoteDescription({type: 'answer', sdp: await unpack(m.sdp)}); }
+    else if(m.t === 'bye' && m.from === 'tv'){ say('أنهوا الاتصال من التلفزيون'); hangup(false); }
+  };
+  const offer = await pc.createOffer();
+  await pc.setLocalDescription(offer);
+  say('يجهّز الاتصال…');
+  await iceDone();
+  try{
+    await post({t: 'offer', id: callId, n: store.get('name') || $('name').value.trim(), ice: iceServers(), sdp: await packFit(pc.localDescription.sdp)});
+  }catch(e){ say('ما فيه إنترنت؟ ما قدر يوصل للتلفزيون'); hangup(false); return; }
+  say('يرن على التلفزيون…');
+  timer = setTimeout(() => { if(pc && pc.connectionState !== 'connected'){ say('التلفزيون ما رد: يمكن مطفي أو الاستقبال متوقف'); hangup(true); } }, 35000);
+  $('call').textContent = 'إنهاء';
+  $('call').classList.add('stop');
+  $('call').disabled = false;
+  $('flip').disabled = false;
+}
+function hangup(tell){
+  clearTimeout(timer);
+  if(tell !== false && callId) post({t: 'bye', id: callId, from: 'phone'}).catch(() => {});
+  if(es){ es.close(); es = null; }
+  if(pc){ pc.close(); pc = null; }
+  if(stream){ stream.getTracks().forEach(t => t.stop()); stream = null; }
+  $('me').srcObject = null;
+  callId = '';
+  $('call').textContent = 'اتصل';
+  $('call').classList.remove('stop');
+  $('call').disabled = false;
+  $('flip').disabled = true;
+}
+$('call').onclick = () => { if(pc) { hangup(true); say('انتهى الاتصال'); } else call().catch(() => { say('صار خطأ، جرّب مرة ثانية'); hangup(true); }); };
+$('flip').onclick = async () => {
+  if(!pc || !stream) return;
+  facing = facing === 'user' ? 'environment' : 'user';
+  try{
+    const s = await navigator.mediaDevices.getUserMedia({video: {facingMode: facing, width: {ideal: 1280}, height: {ideal: 720}}});
+    const track = s.getVideoTracks()[0], sender = pc.getSenders().find(x => x.track && x.track.kind === 'video');
+    if(sender) await sender.replaceTrack(track);
+    stream.getVideoTracks().forEach(t => { t.stop(); stream.removeTrack(t); });
+    stream.addTrack(track);
+    $('me').srcObject = stream;
+    $('me').classList.toggle('back', facing !== 'user');
+  }catch(e){}
+};
+window.addEventListener('pagehide', () => { if(pc) hangup(true); });
+</script>
+</body>
+</html>

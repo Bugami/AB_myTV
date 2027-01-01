@@ -695,3 +695,13 @@ HDMI ARC (مضخم أو ساوند بار)	HDMI ARC (amplifier or soundbar)
 افتح Downloader واكتب الرمز	Open Downloader and enter the code
 فحص تلفزيونك	UrTV Doctor
 يفحص تلفزيونك ويقول لك وش فيه، مجاني	Checks your TV and tells you what is wrong, free
+# Bugami/AB_myTV «اتصال من الجوال»
+اتصال من الجوال	Calls from your phone
+تتصل من جوالك بالصوت والصورة، فيظهر الاتصال على التلفزيون وحده بدون رد، من أي مكان. امسح الرمز مرة واحدة بكل جوال، ثم أضف الصفحة إلى الشاشة الرئيسية.	Call from your phone with sound and video: the call shows on the TV by itself, with no one to answer, from anywhere. Scan the code once with each phone, then add the page to its home screen.
+الاستقبال يعمل	Receiving is on
+الاستقبال متوقف	Receiving is off
+إيقاف الاستقبال	Stop receiving
+تشغيل الاستقبال	Start receiving
+رمز جديد: امسحه من جديد بكل جوال	New code: scan it again with each phone
+الرمز الجديد يمنع أي جوال مسح الرمز القديم.	A new code stops every phone that scanned the old one.
+اتصال من الجوال بالصوت والصورة	Calls from your phone, with sound and video

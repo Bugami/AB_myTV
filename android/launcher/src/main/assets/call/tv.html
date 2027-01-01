@@ -1,0 +1,102 @@
+<!doctype html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<!-- Bugami/AB_myTV «اتصال من الجوال», the TV's side (CallActivity): the phone's offer comes from CallHost.offer(), the answer goes back
+     through CallHost.send() (the same ntfy topic), and the phone's picture and voice fill the screen. The TV sends nothing of its own:
+     no camera, no microphone (the two directions are receive-only). -->
+<style>
+  html,body{margin:0;height:100%;background:#000;overflow:hidden;font-family:sans-serif;color:#fff}
+  video{position:fixed;inset:0;width:100%;height:100%;object-fit:contain;background:#000}
+  #who{position:fixed;top:5vh;inset-inline:0;text-align:center;font-size:4.2vh;text-shadow:0 2px 8px #000;transition:opacity 1s}
+  #state{position:fixed;bottom:6vh;inset-inline:0;text-align:center;font-size:3vh;color:#ddd;text-shadow:0 2px 8px #000}
+  #ring{position:fixed;inset:0;display:flex;align-items:center;justify-content:center;flex-direction:column;gap:3vh;background:radial-gradient(circle,#1d3b2c,#000 70%)}
+  #ring b{font-size:9vh;font-weight:500}
+  #ring span{font-size:3.4vh;color:#cfe}
+  .hide{opacity:0;pointer-events:none}
+</style>
+</head>
+<body>
+<video id="v" autoplay playsinline></video>
+<div id="ring"><b id="rname"></b><span>يتصل الحين…</span></div>
+<div id="who"></div>
+<div id="state"></div>
+<script>
+'use strict';
+const H = window.CallHost, $ = id => document.getElementById(id);
+let pc = null, offer = null, ended = false;
+
+function say(t){ $('state').textContent = t || ''; }
+function end(){ if(ended) return; ended = true; try{ pc && pc.close(); }catch(e){} H.end(); }
+// the phone's answer is short: its SDP deflated and in base64 (the phone does the same, so a message stays under ntfy's 4 KB)
+async function unpack(s){
+  if(!s.startsWith('z:')) return s;
+  const bin = Uint8Array.from(atob(s.slice(2)), c => c.charCodeAt(0));
+  return await new Response(new Blob([bin]).stream().pipeThrough(new DecompressionStream('deflate-raw'))).text();
+}
+async function pack(s){
+  if(typeof CompressionStream !== 'function') return s;
+  const buf = await new Response(new Blob([s]).stream().pipeThrough(new CompressionStream('deflate-raw'))).arrayBuffer();
+  let bin = ''; new Uint8Array(buf).forEach(b => bin += String.fromCharCode(b));
+  return 'z:' + btoa(bin);
+}
+// a short bell before the picture, made here (no sound file): two soft tones, three times
+function bell(){
+  try{
+    const a = new (window.AudioContext || window.webkitAudioContext)();
+    [0, .9, 1.8].forEach(t0 => [[880, 0], [660, .3]].forEach(([f, d]) => {
+      const o = a.createOscillator(), g = a.createGain();
+      o.frequency.value = f; o.connect(g); g.connect(a.destination);
+      const t = a.currentTime + t0 + d;
+      g.gain.setValueAtTime(0, t); g.gain.linearRampToValueAtTime(.35, t + .03); g.gain.exponentialRampToValueAtTime(.001, t + .28);
+      o.start(t); o.stop(t + .3);
+    }));
+  }catch(e){}
+}
+// ntfy keeps a message to 4 KB: when the SDP is still too long packed, the candidates that matter least go first (TCP, then IPv6)
+async function packFit(sdp){
+  let s = await pack(sdp);
+  const drop = [l => / tcp /i.test(l), l => /^a=candidate:\S+ \d+ \S+ \d+ [0-9a-f]*:[0-9a-f:]+ /i.test(l)];
+  for(const d of drop){
+    if(s.length <= 3600) break;
+    sdp = sdp.split('\r\n').filter(l => !(l.startsWith('a=candidate') && d(l))).join('\r\n');
+    s = await pack(sdp);
+  }
+  return s;
+}
+function iceDone(){
+  return new Promise(res => {
+    if(pc.iceGatheringState === 'complete') return res();
+    const t = setTimeout(res, 4000);
+    pc.addEventListener('icegatheringstatechange', () => { if(pc.iceGatheringState === 'complete'){ clearTimeout(t); res(); } });
+  });
+}
+async function start(){
+  try{ offer = JSON.parse(H.offer()); }catch(e){ return end(); }
+  const name = (offer.n || '').slice(0, 30);
+  $('rname').textContent = name || 'اتصال';
+  $('who').textContent = name;
+  bell();
+  pc = new RTCPeerConnection({iceServers: Array.isArray(offer.ice) && offer.ice.length ? offer.ice : [{urls: 'stun:stun.l.google.com:19302'}]});
+  pc.ontrack = e => { const v = $('v'); if(v.srcObject !== e.streams[0]){ v.srcObject = e.streams[0]; v.play().catch(() => {}); } };
+  pc.onconnectionstatechange = () => {
+    const s = pc.connectionState;
+    if(s === 'connected'){ say(''); setTimeout(() => $('ring').classList.add('hide'), 300); setTimeout(() => $('who').classList.add('hide'), 6000); }
+    else if(s === 'connecting') say('يتصل…');
+    else if(s === 'failed'){ say('انقطع الاتصال'); setTimeout(end, 2500); }
+    else if(s === 'disconnected'){ say('الاتصال ضعيف…'); setTimeout(() => { if(pc.connectionState === 'disconnected') end(); }, 10000); }
+  };
+  await pc.setRemoteDescription({type: 'offer', sdp: await unpack(offer.sdp)});
+  const ans = await pc.createAnswer();
+  await pc.setLocalDescription(ans);
+  await iceDone();
+  H.send(JSON.stringify({t: 'answer', id: offer.id, sdp: await packFit(pc.localDescription.sdp)}));
+  setTimeout(() => { if(pc && pc.connectionState !== 'connected' && !ended){ say('ما قدر يتصل'); setTimeout(end, 2500); } }, 30000);
+}
+// Back on the remote (CallActivity) or the phone's «إنهاء» (CallListen): the phone hears it too
+window.hangup = () => { if(offer && !ended) H.send(JSON.stringify({t: 'bye', id: offer.id, from: 'tv'})); end(); };
+start().catch(() => { say('ما قدر يتصل'); setTimeout(end, 2500); });
+</script>
+</body>
+</html>

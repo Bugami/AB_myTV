@@ -11,7 +11,8 @@ public final class HomeApp extends Application {
         // CrashLoop, so a step that failed at every start would kill the home at every start with no safe page. Each step after the hook is held on its own
         // (the home then starts without that part) and only the step and the class name are logged (UrTVCrash)
         try { MuteKeep.start(this); } catch (RuntimeException e) { startStep("mutekeep", e); }
-        try { BetaNotes.hookCrashes(this); } catch (RuntimeException e) { startStep("betanotes", e); }   // 4.3.3: the class name of a crash, for the beta note (BetaNotes)
+        try { BetaNotes.hookCrashes(this); } catch (RuntimeException e) { startStep("betanotes", e); }
+        try { CallListen.start(this); } catch (RuntimeException e) { startStep("call", e); }   // Bugami/AB_myTV «اتصال من الجوال»   // 4.3.3: the class name of a crash, for the beta note (BetaNotes)
         ZoneFix.logger = line -> android.util.Log.i("UrTVZone", line);   // issue #55: one line when the page corrects the TV's zone data
     }
 
