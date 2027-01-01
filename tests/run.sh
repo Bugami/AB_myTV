@@ -296,8 +296,8 @@ node tests/hijri_crosscheck_page.mjs
 node tests/page.test.mjs
 node tests/football_page.test.mjs   # the football home's widgets and «المباريات» in a browser, on fixed games
 node tests/ab_page.test.mjs   # Bugami/AB_myTV: the owner's design (#ab=1) in a browser
-node tests/call_page.test.mjs   # Bugami/AB_myTV: a phone calls the TV through a played ntfy
-node tests/remote_page.test.mjs   # Bugami/AB_myTV: the remote page's orders and the TV's signature check
+node tests/call_page.test.mjs   # Bugami/AB_myTV: a phone calls the TV through a played message server, sealed by the TV's Sealed
+node tests/remote_page.test.mjs   # Bugami/AB_myTV: the remote page's orders, opened by the TV's Sealed
 python3 tests/mqtt_test.py   # Bugami/AB_myTV: the TV's MQTT client against a small local server
 node tests/phone_page.test.mjs
 node tests/sync_cards.test.mjs   # «توحيد المظهر» on the page: the cards in the material's fill, line and ink, readable on a light look
