@@ -41,7 +41,11 @@ public final class Relay {
         gen++;
         for (Thread t : threads) t.interrupt();
         threads.clear();
-        synchronized (up) { for (Mqtt m : up) m.close(); up.clear(); }
+        final List<Mqtt> old;
+        synchronized (up) { old = new ArrayList<>(up); up.clear(); }
+        // the pairing screens call this from a button: the old lines are closed off the main thread (a TLS close writes to the network,
+        // which Android refuses there; it took the «تحكم عن بعد» screen down right after the PIN)
+        new Thread(new Runnable() { @Override public void run() { for (Mqtt m : old) m.close(); } }, "UrTVRelayClose").start();
         start(c);
     }
 

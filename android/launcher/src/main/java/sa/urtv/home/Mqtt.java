@@ -93,8 +93,9 @@ public final class Mqtt {
         send(0x30, b.toByteArray());
     }
 
+    /** never throws: closing a TLS line may write to it, and Android refuses that on the main thread (a screen's button) */
     public void close() {
-        try { socket.close(); } catch (IOException ignored) { }
+        try { socket.close(); } catch (Exception ignored) { }
     }
 
     private synchronized void send(int type, byte[] body) throws IOException {
