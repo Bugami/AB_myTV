@@ -86,7 +86,7 @@ async function order(c, a = ''){
   const ts = Date.now(), once = Math.random().toString(36).slice(2, 10) + ts.toString(36);
   const s = await sign(ts, once, c, a);
   const p = new Promise(res => { waiting.set(once, res); setTimeout(() => { if(waiting.delete(once)) res(null); }, 12000); });
-  await fetch(SERVER + topic, {method: 'POST', body: JSON.stringify({t: 'cmd', ts, once, c, a, s})});
+  await fetch(SERVER + topic + '/publish?message=' + encodeURIComponent(JSON.stringify({t: 'cmd', ts, once, c, a, s})));   // GET: see the call page
   return p;
 }
 const CODES = {opened: 'انفتح', done: 'تم', no_pin: 'حط رقمًا سريًا للرقابة الأبوية في التلفزيون أولًا', not_found: 'التطبيق مو موجود',

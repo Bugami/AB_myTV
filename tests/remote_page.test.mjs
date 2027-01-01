@@ -24,8 +24,9 @@ const ctx = await browser.newContext({ viewport: { width: 390, height: 844 } });
 const post = m => msgs.push({ id: 'm' + (++seq), time: Math.floor(Date.now() / 1000), event: 'message', topic: TOPIC, message: JSON.stringify(m) });
 await ctx.route('https://ntfy.sh/**', async r => {
   const u = new URL(r.request().url());
-  if (u.pathname === '/' + TOPIC && r.request().method() === 'POST') {
-    const o = JSON.parse(r.request().postData());
+  const pub = u.pathname === '/' + TOPIC + '/publish';   // the page publishes with GET (ntfy's /publish?message=)
+  if (pub || (u.pathname === '/' + TOPIC && r.request().method() === 'POST')) {
+    const o = JSON.parse(pub ? u.searchParams.get('message') : r.request().postData());
     msgs.push({ id: 'm' + (++seq), time: Math.floor(Date.now() / 1000), event: 'message', topic: TOPIC, message: JSON.stringify(o) });
     // the TV, played: it answers each order as RemoteListen does
     if (o.t === 'cmd') {

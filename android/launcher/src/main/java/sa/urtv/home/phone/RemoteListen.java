@@ -7,7 +7,6 @@ import org.json.JSONObject;
 
 import java.io.BufferedReader;
 import java.io.InputStreamReader;
-import java.io.OutputStream;
 import java.net.HttpURLConnection;
 import java.net.URL;
 import java.nio.charset.StandardCharsets;
@@ -134,13 +133,11 @@ public final class RemoteListen implements Runnable {
     private static void send(String topic, JSONObject m) {
         HttpURLConnection h = null;
         try {
-            h = (HttpURLConnection) new URL(RemoteTopic.SERVER + topic).openConnection();
+            // ntfy's GET publish (/TOPIC/publish?message=), as the phone pages publish
+            h = (HttpURLConnection) new URL(RemoteTopic.SERVER + topic + "/publish?message=" + java.net.URLEncoder.encode(m.toString(), "UTF-8")).openConnection();
             h.setConnectTimeout(15000);
             h.setReadTimeout(15000);
-            h.setDoOutput(true);
-            h.setRequestMethod("POST");
             h.setRequestProperty("User-Agent", "AB_myTV");
-            try (OutputStream o = h.getOutputStream()) { o.write(m.toString().getBytes(StandardCharsets.UTF_8)); }
             h.getResponseCode();
         } catch (Exception ignored) {
         } finally {

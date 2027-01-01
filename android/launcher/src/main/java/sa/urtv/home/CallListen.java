@@ -7,7 +7,6 @@ import org.json.JSONObject;
 
 import java.io.BufferedReader;
 import java.io.InputStreamReader;
-import java.io.OutputStream;
 import java.net.HttpURLConnection;
 import java.net.URL;
 import java.nio.charset.StandardCharsets;
@@ -107,14 +106,11 @@ final class CallListen implements Runnable {
         new Thread(new Runnable() { @Override public void run() {
             HttpURLConnection h = null;
             try {
-                h = (HttpURLConnection) new URL(CallTopic.SERVER + topic).openConnection();
+                // ntfy's GET publish (/TOPIC/publish?message=), as the phone pages publish
+                h = (HttpURLConnection) new URL(CallTopic.SERVER + topic + "/publish?message=" + java.net.URLEncoder.encode(message, "UTF-8")).openConnection();
                 h.setConnectTimeout(15000);
                 h.setReadTimeout(15000);
-                h.setDoOutput(true);
-                h.setRequestMethod("POST");
                 h.setRequestProperty("User-Agent", "AB_myTV");
-                byte[] b = message.getBytes(StandardCharsets.UTF_8);
-                try (OutputStream o = h.getOutputStream()) { o.write(b); }
                 h.getResponseCode();
             } catch (Exception ignored) {
             } finally {

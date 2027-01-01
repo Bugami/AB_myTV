@@ -18,8 +18,9 @@ const browser = await chromium.launch({ args: ['--use-fake-ui-for-media-stream',
   ...(process.env.CHROMIUM ? { executablePath: process.env.CHROMIUM } : {}) });
 const ntfy = async r => {
   const u = new URL(r.request().url());
-  if (u.pathname === '/' + TOPIC && r.request().method() === 'POST') {
-    const body = r.request().postData() || '';
+  const pub = u.pathname === '/' + TOPIC + '/publish';   // the pages publish with GET (ntfy's /publish?message=)
+  if (pub || (u.pathname === '/' + TOPIC && r.request().method() === 'POST')) {
+    const body = pub ? u.searchParams.get('message') || '' : r.request().postData() || '';
     msgs.push({ id: 'm' + (++seq), time: Math.floor(Date.now() / 1000), event: 'message', topic: TOPIC, message: body });
     return r.fulfill({ json: msgs[msgs.length - 1], headers: { 'Access-Control-Allow-Origin': '*' } });
   }
