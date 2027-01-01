@@ -339,6 +339,12 @@
             android:exported="false"
             android:screenOrientation="landscape"
             android:theme="@android:style/Theme.Material.NoActionBar" />
+        <!-- Bugami/AB_myTV «تحكم عن بعد»: the QR code that pairs the owner's phone, behind the family PIN (RemoteListen does the orders) -->
+        <activity
+            android:name=".RemotePairActivity"
+            android:exported="false"
+            android:screenOrientation="landscape"
+            android:theme="@android:style/Theme.Material.NoActionBar" />
         <activity
             android:name=".MessageActivity"
             android:exported="false"

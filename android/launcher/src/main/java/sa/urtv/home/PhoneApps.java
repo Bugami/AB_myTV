@@ -156,6 +156,45 @@ public final class PhoneApps {
         }
     }
 
+    /**
+     * Bugami/AB_myTV «تحكم عن بعد»: the owner, from his paired phone (RemoteListen checked the order's signature), opens an app now without
+     * the PIN: «opened», «not_found» (no such app on this TV) or «failed».
+     */
+    public static String openAsOwner(Context c, String pkg) {
+        Context app = c.getApplicationContext();
+        if (pkg == null || !Dock.launchable(app).containsKey(pkg)) return "not_found";
+        PackageManager pm = app.getPackageManager();
+        Intent i = pm.getLeanbackLaunchIntentForPackage(pkg);
+        if (i == null) i = pm.getLaunchIntentForPackage(pkg);
+        if (i == null) return "failed";
+        try {
+            i.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
+            app.startActivity(i);
+            return "opened";
+        } catch (RuntimeException e) {
+            return "failed";
+        }
+    }
+
+    /**
+     * Bugami/AB_myTV «تحكم عن بعد»: the owner locks an app behind the family PIN, or unlocks it. A lock brings the TV back to the home (the
+     * app may be the one on the screen): «done», «no_pin» (no family PIN on this TV: a lock would lock nothing) or «not_found».
+     */
+    public static String setLockAsOwner(Context c, String pkg, boolean on) {
+        Context app = c.getApplicationContext();
+        if (!Parental.state(app).pinSet) return "no_pin";
+        if (pkg == null || !Dock.launchable(app).containsKey(pkg)) return "not_found";
+        Parental.setLocked(app, pkg, on);
+        Parental.changed(app);
+        if (on) {
+            try {
+                app.startActivity(new Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_HOME)
+                    .setComponent(new ComponentName(app, MainActivity.class)).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK | Intent.FLAG_ACTIVITY_SINGLE_TOP));
+            } catch (RuntimeException ignored) { }
+        }
+        return "done";
+    }
+
     /** The family lock as the home screen has it, read only: whether a PIN is set, kids mode, and what is locked. Never the PIN. */
     public static Map<String, Object> family(Context c) {
         ParentalPolicy.State st = Parental.state(c.getApplicationContext());

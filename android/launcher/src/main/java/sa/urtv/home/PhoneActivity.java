@@ -174,6 +174,9 @@ public class PhoneActivity extends Activity implements PrivateScreen {
             col.addView(button(S.t("اتصال من الجوال بالصوت والصورة"), TEXT, new View.OnClickListener() {   // Bugami/AB_myTV (CallPairActivity)
                 @Override public void onClick(View v) { startActivity(new android.content.Intent(PhoneActivity.this, CallPairActivity.class)); }
             }), button());
+            col.addView(button(S.t("تحكم عن بعد من أي مكان"), TEXT, new View.OnClickListener() {   // Bugami/AB_myTV (RemotePairActivity, behind the PIN)
+                @Override public void onClick(View v) { startActivity(new android.content.Intent(PhoneActivity.this, RemotePairActivity.class)); }
+            }), button());
         } else {
             focus = renderOn();
         }

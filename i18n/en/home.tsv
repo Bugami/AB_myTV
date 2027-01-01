@@ -705,3 +705,15 @@ HDMI ARC (مضخم أو ساوند بار)	HDMI ARC (amplifier or soundbar)
 رمز جديد: امسحه من جديد بكل جوال	New code: scan it again with each phone
 الرمز الجديد يمنع أي جوال مسح الرمز القديم.	A new code stops every phone that scanned the old one.
 اتصال من الجوال بالصوت والصورة	Calls from your phone, with sound and video
+# Bugami/AB_myTV «تحكم عن بعد»
+تحكم عن بعد	Remote control
+يحتاج رقمًا سريًا للرقابة الأبوية أولًا: به يُقفل التطبيق المحظور، ولا يربط جوالًا غيرك.	It needs a family PIN first: it locks a blocked app, and keeps anyone else from pairing a phone.
+من جوالك ومن أي مكان: الريموت، وفتح التطبيقات، وحظرها بالرقم السري أو إلغاء حظرها. امسح الرمز بجوالك أنت فقط، ثم أضف الصفحة إلى الشاشة الرئيسية.	From your phone, from anywhere: the remote, opening apps, and blocking them behind the PIN or unblocking them. Scan the code with your own phone only, then add the page to its home screen.
+التحكم يعمل	Control is on
+التحكم متوقف	Control is off
+إيقاف التحكم	Stop control
+تشغيل التحكم	Start control
+مفتاح جديد	New key
+مفتاح جديد: امسحه من جديد بجوالك	New key: scan it again with your phone
+المفتاح الجديد يوقف أي جوال رُبط قبل.	A new key stops every phone paired before.
+تحكم عن بعد من أي مكان	Remote control from anywhere
