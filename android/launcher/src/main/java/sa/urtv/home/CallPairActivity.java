@@ -1,6 +1,7 @@
 package sa.urtv.home;
 
 import android.app.Activity;
+import android.content.Intent;
 import android.graphics.Typeface;
 import android.os.Bundle;
 import android.util.TypedValue;
@@ -18,7 +19,8 @@ import sa.urtv.home.phone.QrView;
 /**
  * Bugami/AB_myTV «اتصال من الجوال»: the QR code of the phone's call page with this TV's secret name (CallTopic), to scan once with each
  * phone (Android or iPhone, in the browser, nothing to install); «رمز جديد» makes another name (the phones scan again), and
- * «استقبال الاتصال» turns it off or on. Opened from «تحكم من الجوال».
+ * «استقبال الاتصال» turns it off or on. Opened from «تحكم من الجوال»; only with a family PIN, and only after it is typed here (as
+ * RemotePairActivity): whoever has the code can show his picture and voice on the TV without asking.
  */
 public class CallPairActivity extends Activity {
     @Override protected void attachBaseContext(android.content.Context b) { super.attachBaseContext(S.wrap(b)); }
@@ -41,7 +43,22 @@ public class CallPairActivity extends Activity {
         frame.addView(col, new FrameLayout.LayoutParams(dp(760), -2, Gravity.CENTER_HORIZONTAL));
         scroll.setLayoutDirection(Dir.layout());
         setContentView(scroll);
-        render();
+        if (!Parental.pin(this).isSet()) { noPin(); return; }
+        Parental.confirm(this, Parental.adhanFirst(this), S.t("اتصال من الجوال"), new Runnable() {
+            @Override public void run() { render(); }
+        }, new Runnable() { @Override public void run() { finish(); } });
+    }
+
+    /** no family PIN: the code is not shown (anyone at home could scan it and appear on the TV) */
+    private void noPin() {
+        col.removeAllViews();
+        col.addView(text(S.t("اتصال من الجوال"), 26, "Medium", TEXT, Dir.start()), lp(dp(8)));
+        col.addView(text(S.t("يحتاج رقمًا سريًا للرقابة الأبوية أولًا: لا يرى رمز الاتصال إلا من يعرفه."), 16, "Regular", GOLD, Dir.start()), lp(dp(18)));
+        View go = button(S.t("الرقابة الأبوية"), TEXT, new View.OnClickListener() {
+            @Override public void onClick(View v) { startActivity(new Intent(CallPairActivity.this, ParentalActivity.class)); finish(); }
+        });
+        col.addView(go, buttonLp());
+        go.requestFocus();
     }
 
     private void render() {
