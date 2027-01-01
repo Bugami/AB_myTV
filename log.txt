@@ -1,0 +1,2 @@
+493 categories, 3574 hadeeths
+read 3574, kept 1096 -> /home/runner/work/_temp/sharh.json
